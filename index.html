@@ -76,17 +76,8 @@
 
     <form id="form-reglages" autocomplete="off">
       <fieldset>
-        <legend>Réveil</legend>
-        <label class="ligne"><input type="checkbox" name="alarmeActive"> Réveil activé</label>
-        <label>Heure <input type="time" name="alarmeHeure" required></label>
-        <div class="jours" id="jours"></div>
-        <label>Durée de l'aube (min) <input type="number" name="aubeMin" min="1" max="60"></label>
-        <label>Montée du son (min) <input type="number" name="monteeMin" min="1" max="30"></label>
-        <p class="aide">L'aube commence avant l'heure du réveil et atteint le blanc chaud à l'heure pile. La musique démarre à volume 0 et atteint son maximum à l'heure pile.</p>
-        <div class="ligne-boutons">
-          <button type="button" id="btn-sauter" class="btn">Sauter le prochain réveil</button>
-          <button type="button" id="btn-test" class="btn">Tester le réveil (2 min)</button>
-        </div>
+        <legend>Réveils</legend>
+        <button type="button" id="btn-gerer-reveils" class="btn">⏰ Gérer les réveils</button>
       </fieldset>
 
       <fieldset>
@@ -136,6 +127,21 @@
       <p class="aide" id="version"></p>
     </form>
   </div>
+</div>
+
+<!-- ===== RÉVEILS (façon Horloge Pixel) ===== -->
+<div id="reveils" class="reglages" hidden>
+  <div class="reglages-fenetre">
+    <header class="reglages-entete">
+      <h1>Réveils</h1>
+      <button id="btn-fermer-reveils" class="btn">Fermer</button>
+    </header>
+    <div id="liste-reveils" class="liste-reveils"></div>
+    <p class="aide">Touchez un réveil pour le modifier. L'aube commence avant l'heure et atteint le blanc chaud à l'heure pile ; la musique part de 0 et atteint son maximum à l'heure pile. La musique se choisit dans ⚙ Réglages.</p>
+    <div class="ligne-boutons"><button type="button" id="btn-test" class="btn">Tester un réveil (2 min)</button></div>
+  </div>
+  <button id="btn-ajouter" class="fab" aria-label="Ajouter un réveil">+</button>
+  <div id="toast" class="toast" hidden></div>
 </div>
 
 <audio id="lecteur" loop preload="auto"></audio>

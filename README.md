@@ -23,13 +23,13 @@ Une fois installée, l'appli fonctionne **sans réseau** : l'horloge, le mode nu
 |---|---|---|---|
 | **Jour** | Heure, date, météo, agenda, boutons ▶ YouTube · Brave · Spotify · ☾ Nuit · ⚙ | Toucher l'écran en mode nuit, ou fin du réveil | — |
 | **Nuit** | Heure seule, rouge-ambre très sombre, qui change de place chaque minute | Bouton ☾ Nuit · retour de YouTube · 1 min sans toucher pendant la plage de nuit | Toucher l'écran |
-| **Réveil** | L'écran passe du noir au rouge, à l'orange puis au blanc chaud ; la musique monte de 0 au maximum | Automatique à l'heure réglée | Toucher l'écran n'importe où |
+| **Réveil** | L'écran passe du noir au rouge, à l'orange puis au blanc chaud ; la musique monte de 0 au maximum | Automatique à l'heure de chaque réveil actif | Toucher l'écran n'importe où |
 
 Anti-marquage OLED : fond noir pur, pas de blanc pur fixe, tout l'affichage se décale de quelques pixels chaque minute. Le réveil s'arrête tout seul 30 min après l'heure s'il n'est pas coupé.
 
 ## 3. Réglages (⚙)
 
-- **Réveil** : heure, jours, durée de l'aube (20 min par défaut) et de la montée du son (10 min). Bouton « Sauter le prochain réveil » pour un jour férié. Bouton « Tester le réveil (2 min) » pour tout vérifier en accéléré.
+- **Réveils** (toucher la ligne ⏰ du tableau de bord, ou ⚙ → Gérer les réveils) : liste de réveils comme sur l'Horloge des Pixel. Bouton **+** pour en ajouter. Chaque réveil a son interrupteur, son heure, ses jours (aucun jour coché = une seule fois, il se désactive après avoir sonné), un libellé, et ses propres durées d'aube et de montée du son. « Ignorer le prochain » pour un jour férié, « Supprimer » avec possibilité d'annuler. Bouton « Tester un réveil (2 min) » pour tout vérifier en accéléré.
 - **Musique** : son intégré (nappe douce générée par l'appli, libre de droits) ou n'importe quel MP3 de la tablette.
 - **Nuit** : plage horaire de retour automatique en mode nuit, intensité de l'horloge de nuit, luminosité du mode jour.
 - **Météo** : ville (Carcassonne par défaut).

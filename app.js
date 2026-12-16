@@ -3,19 +3,14 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.1.0';
+const VERSION = 'v1.2.0';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
 /* Configuration (stockée sur la tablette uniquement)                  */
 /* ------------------------------------------------------------------ */
 const CONFIG_DEFAUT = {
-  alarmeActive: true,
-  alarmeHeure: '07:00',
-  jours: [1, 2, 3, 4, 5],          // 0 = dimanche … 6 = samedi
-  aubeMin: 20,
-  monteeMin: 10,
-  sauterDate: null,                 // 'AAAA-MM-JJ' d'un réveil à ignorer
+  reveils: null,                    // liste des réveils (voir nouveauReveil)
   nuitAuto: true,
   nuitDebut: '23:00',
   nuitFin: '07:00',
@@ -33,8 +28,25 @@ const CONFIG_DEFAUT = {
 function chargerConfig() {
   try {
     const c = JSON.parse(localStorage.getItem('sc-config') || '{}');
-    return { ...CONFIG_DEFAUT, ...c, ville: { ...CONFIG_DEFAUT.ville, ...(c.ville || {}) } };
-  } catch { return { ...CONFIG_DEFAUT }; }
+    const conf = { ...CONFIG_DEFAUT, ...c, ville: { ...CONFIG_DEFAUT.ville, ...(c.ville || {}) } };
+    if (!Array.isArray(conf.reveils)) {
+      // Première ouverture, ou ancienne version à un seul réveil : on convertit
+      conf.reveils = [nouveauReveil({
+        heure: c.alarmeHeure || '07:00', jours: c.jours || [1, 2, 3, 4, 5], active: c.alarmeActive !== false,
+        aubeMin: c.aubeMin || 20, monteeMin: c.monteeMin || 10, nom: 'Semaine',
+      })];
+      for (const k of ['alarmeActive', 'alarmeHeure', 'jours', 'aubeMin', 'monteeMin', 'sauterDate']) delete conf[k];
+    }
+    return conf;
+  } catch { return { ...CONFIG_DEFAUT, reveils: [nouveauReveil({ nom: 'Semaine' })] }; }
+}
+/* Un réveil : jours vide = « une seule fois » (date dans dateUnique) */
+function nouveauReveil(o = {}) {
+  return {
+    id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    nom: '', heure: '07:00', jours: [1, 2, 3, 4, 5], active: true,
+    aubeMin: 20, monteeMin: 10, sauterDate: null, dateUnique: null, ...o,
+  };
 }
 let config = chargerConfig();
 function sauverConfig() { localStorage.setItem('sc-config', JSON.stringify(config)); }
@@ -61,21 +73,32 @@ function dansPlage(d, debut, fin) {
   return a <= b ? (m >= a && m < b) : (m >= a || m < b);
 }
 
-/* Heure du réveil pour un jour donné, ou null */
-function reveilPour(jour) {
-  if (!config.alarmeActive) return null;
-  if (!config.jours.includes(jour.getDay())) return null;
-  if (config.sauterDate === cleJour(jour)) return null;
-  return aHeure(jour, config.alarmeHeure);
+/* Heure où le réveil r sonne tel jour, ou null */
+function occurrence(r, jour) {
+  if (!r.active) return null;
+  const k = cleJour(jour);
+  if (r.jours.length) { if (!r.jours.includes(jour.getDay())) return null; }
+  else if (r.dateUnique !== k) return null;
+  if (r.sauterDate === k) return null;
+  return aHeure(jour, r.heure);
 }
-/* Prochain réveil à venir (dans les 8 jours) */
-function prochainReveil(maintenant = new Date()) {
-  for (let i = 0; i < 8; i++) {
-    const j = new Date(maintenant); j.setDate(j.getDate() + i);
-    const t = reveilPour(j);
-    if (t && t > maintenant) return t;
+/* Prochaine sonnerie (tous réveils, ou un seul) : { T, r } ou null */
+function prochainReveil(maintenant = new Date(), seul = null) {
+  let best = null;
+  for (const r of (seul ? [seul] : config.reveils)) {
+    for (let i = 0; i < 8; i++) {
+      const j = new Date(maintenant); j.setDate(j.getDate() + i);
+      const T = occurrence(r, j);
+      if (T && T > maintenant) { if (!best || T < best.T) best = { T, r }; break; }
+    }
   }
-  return null;
+  return best;
+}
+/* Pour un réveil « une seule fois » : aujourd'hui si l'heure n'est pas passée, sinon demain */
+function prochaineDate(heure, n = new Date()) {
+  const t = aHeure(n, heure);
+  if (t <= n) t.setDate(t.getDate() + 1);
+  return cleJour(t);
 }
 function libelleReveil(t, maintenant = new Date()) {
   if (!t) return '';
@@ -147,18 +170,17 @@ function tic(force = false) {
   if (mode === 'aube') animerAube(n);
 
   // Retour automatique en mode nuit
-  if (mode === 'jour' && $('reglages').hidden && config.nuitAuto &&
+  if (mode === 'jour' && $('reglages').hidden && $('reveils').hidden && config.nuitAuto &&
       dansPlage(n, config.nuitDebut, config.nuitFin) && Date.now() - derniereInteraction > MIN) {
     changerMode('nuit');
   }
 }
 
 function majInfoReveil(n) {
-  const t = prochainReveil(n);
-  let txt = t ? libelleReveil(t, n) : (config.alarmeActive ? '' : 'Réveil désactivé');
-  if (config.sauterDate && config.sauterDate >= cleJour(n)) txt += ' · réveil du ' + JOURS_COURTS[dateEvt(config.sauterDate).getDay()] + '. sauté';
-  $('info-reveil').textContent = txt;
-  $('nuit-reveil').textContent = t && (t - n) < 14 * 3600000 ? libelleReveil(t, n) : '';
+  const p = prochainReveil(n);
+  $('info-reveil').textContent = p ? libelleReveil(p.T, n) + (p.r.nom ? ' · ' + p.r.nom : '') : '⏰ Aucun réveil';
+  $('nuit-reveil').textContent = p && (p.T - n) < 14 * 3600000 ? libelleReveil(p.T, n) : '';
+  if (!$('reveils').hidden) majResumes(n);
 }
 
 /* ------------------------------------------------------------------ */
@@ -168,21 +190,25 @@ let aube = null; // { T, dureeAube, dureeMontee, cle, test, sonLance }
 
 function verifierReveil(n) {
   if (aube) return;
-  const deja = localStorage.getItem('sc-dernier-reveil');
+  const faits = reveilsFaits();
   for (const decalage of [0, 1]) {               // aujourd'hui et demain (réveil juste après minuit)
     const j = new Date(n); j.setDate(j.getDate() + decalage);
-    const T = reveilPour(j);
-    if (!T) continue;
-    const cle = cleJour(T);
-    const debut = T - config.aubeMin * MIN, fin = T.getTime() + 30 * MIN;
-    if (n >= debut && n < fin && deja !== cle) {
-      lancerAube({ T: T.getTime(), dureeAube: config.aubeMin * MIN, dureeMontee: config.monteeMin * MIN, cle });
-      return;
+    for (const r of config.reveils) {
+      const T = occurrence(r, j);
+      if (!T) continue;
+      const cle = r.id + '|' + cleJour(T);
+      const debut = T - r.aubeMin * MIN, fin = T.getTime() + 30 * MIN;
+      if (n >= debut && n < fin && !faits.includes(cle)) {
+        lancerAube({ T: T.getTime(), dureeAube: r.aubeMin * MIN, dureeMontee: Math.min(r.monteeMin, r.aubeMin + 30) * MIN, cle, id: r.id });
+        return;
+      }
     }
   }
 }
+const reveilsFaits = () => { try { return JSON.parse(localStorage.getItem('sc-reveils-faits') || '[]'); } catch { return []; } };
 
 function lancerAube(opts) {
+  $('reglages').hidden = true; $('reveils').hidden = true; reveilOuvert = null; // l'aube passe devant tout
   aube = { ...opts, sonLance: false };
   changerMode('aube');
 }
@@ -232,8 +258,20 @@ function animerAube(n) {
 
 function arreterAube() {
   if (!aube) return;
-  if (!aube.test) localStorage.setItem('sc-dernier-reveil', aube.cle);
-  if (config.sauterDate && config.sauterDate <= cleJour(new Date())) { config.sauterDate = null; sauverConfig(); }
+  if (!aube.test) {
+    // Marque comme faits ce réveil et ceux dont la fenêtre est en cours (deux réveils proches ne s'enchaînent pas)
+    const n = new Date(), faits = reveilsFaits(), auj = cleJour(n);
+    faits.push(aube.cle);
+    for (const r of config.reveils) {
+      const T = occurrence(r, n);
+      if (T && n >= T - r.aubeMin * MIN && n < T.getTime() + 30 * MIN) faits.push(r.id + '|' + auj);
+    }
+    localStorage.setItem('sc-reveils-faits', JSON.stringify([...new Set(faits)].slice(-40)));
+    const r = config.reveils.find((x) => x.id === aube.id);
+    if (r && !r.jours.length) { r.active = false; r.dateUnique = null; } // « une seule fois » : se désactive
+  }
+  for (const r of config.reveils) if (r.sauterDate && r.sauterDate < cleJour(new Date())) r.sauterDate = null;
+  sauverConfig();
   aube = null;
   const l = $('lecteur'); l.pause(); l.currentTime = 0;
   $('aube').style.background = '#000';
@@ -472,11 +510,8 @@ function verifierRetourDodo() {
 /* ------------------------------------------------------------------ */
 function ouvrirReglages() {
   const f = $('form-reglages');
-  for (const k of ['alarmeHeure', 'aubeMin', 'monteeMin', 'nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
-  f.elements.alarmeActive.checked = config.alarmeActive;
+  for (const k of ['nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
   f.elements.nuitAuto.checked = config.nuitAuto;
-  $('jours').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((j) =>
-    `<label><input type="checkbox" value="${j}" ${config.jours.includes(j) ? 'checked' : ''}> ${JOURS_COURTS[j]}</label>`).join('');
   $('ville-actuelle').textContent = `Ville actuelle : ${config.ville.nom}`;
   $('version').textContent = `Station de chevet ${VERSION}`;
   $('reglages').hidden = false;
@@ -488,11 +523,6 @@ function enregistrerReglages(ev) {
   const f = ev.target;
   const ancienAgenda = config.agendaUrl + config.agendaJeton;
   Object.assign(config, {
-    alarmeActive: f.elements.alarmeActive.checked,
-    alarmeHeure: f.elements.alarmeHeure.value || '07:00',
-    jours: [...$('jours').querySelectorAll('input:checked')].map((i) => Number(i.value)),
-    aubeMin: Math.min(60, Math.max(1, Number(f.elements.aubeMin.value) || 20)),
-    monteeMin: Math.min(30, Math.max(1, Number(f.elements.monteeMin.value) || 10)),
     nuitAuto: f.elements.nuitAuto.checked,
     nuitDebut: f.elements.nuitDebut.value || '23:00',
     nuitFin: f.elements.nuitFin.value || '07:00',
@@ -527,17 +557,146 @@ async function chercherVille() {
   } catch { $('ville-actuelle').textContent = 'Recherche impossible (pas de réseau ?)'; }
 }
 
-function sauterProchain() {
-  const t = prochainReveil();
-  if (!t) return;
-  config.sauterDate = cleJour(t);
-  sauverConfig();
-  $('btn-sauter').textContent = `Réveil du ${JOURS_COURTS[t.getDay()]}. ${hhmm(t)} sauté ✓`;
-  tic(true);
+/* ------------------------------------------------------------------ */
+/* Écran « Réveils » (liste façon Horloge Pixel)                       */
+/* ------------------------------------------------------------------ */
+let reveilOuvert = null;   // id du réveil déplié
+let annulation = null;     // { r, index } pour « Annuler » après suppression
+
+function ouvrirReveils() { afficherReveils(); $('reveils').hidden = false; }
+function fermerReveils() { $('reveils').hidden = true; reveilOuvert = null; derniereInteraction = Date.now(); tic(true); }
+
+function resumeJours(r) {
+  const j = [...r.jours].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)); // lundi d'abord
+  const cle = j.join(',');
+  if (!j.length) {
+    if (!r.dateUnique) return 'Une seule fois';
+    const n = new Date(), d = new Date(n); d.setDate(d.getDate() + 1);
+    return r.dateUnique === cleJour(n) ? "Une fois · aujourd'hui" : r.dateUnique === cleJour(d) ? 'Une fois · demain' : 'Une fois · ' + fmtJourLong.format(dateEvt(r.dateUnique));
+  }
+  if (j.length === 7) return 'Tous les jours';
+  if (cle === '1,2,3,4,5') return 'Du lundi au vendredi';
+  if (cle === '6,0') return 'Week-end';
+  return j.map((x) => JOURS_COURTS[x] + '.').join(' ');
+}
+function dansCombien(T, n = new Date()) {
+  const m = Math.max(1, Math.round((T - n) / MIN));
+  const j = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  return 'dans ' + [j && `${j} j`, h && `${h} h`, (!j && mm) && `${mm} min`].filter(Boolean).join(' ');
+}
+function resumeReveil(r, n = new Date()) {
+  let t = resumeJours(r);
+  if (r.active) {
+    const p = prochainReveil(n, r);
+    if (p) t += ' · ' + dansCombien(p.T, n);
+    if (r.sauterDate) t += ' · prochain ignoré';
+  }
+  return t;
+}
+function majResumes(n) {
+  document.querySelectorAll('#liste-reveils .alarme').forEach((el) => {
+    const r = config.reveils.find((x) => x.id === el.dataset.id);
+    if (r) el.querySelector('.a-resume').textContent = resumeReveil(r, n);
+  });
+}
+
+function afficherReveils() {
+  const liste = [...config.reveils].sort((a, b) => a.heure.localeCompare(b.heure));
+  if (!liste.length) { $('liste-reveils').innerHTML = '<p class="aide">Aucun réveil. Touchez + pour en ajouter un.</p>'; return; }
+  $('liste-reveils').innerHTML = liste.map((r) => {
+    const ouvert = r.id === reveilOuvert;
+    const details = !ouvert ? '' : `
+      <div class="a-details">
+        <label>Heure <input type="time" data-champ="heure" value="${r.heure}"></label>
+        <div class="jours">${[1, 2, 3, 4, 5, 6, 0].map((j) =>
+          `<label class="${r.jours.includes(j) ? 'coche' : ''}"><input type="checkbox" data-jour="${j}" ${r.jours.includes(j) ? 'checked' : ''}>${JOURS_COURTS[j]}</label>`).join('')}</div>
+        <p class="aide">Aucun jour coché = une seule fois.</p>
+        <label>Libellé <input type="text" data-champ="nom" value="${echapper(r.nom)}" placeholder="ex. École, Escalade…"></label>
+        <div class="deux">
+          <label>Aube (min) <input type="number" data-champ="aubeMin" min="1" max="60" value="${r.aubeMin}"></label>
+          <label>Montée du son (min) <input type="number" data-champ="monteeMin" min="1" max="30" value="${r.monteeMin}"></label>
+        </div>
+        <div class="ligne-boutons">
+          ${r.jours.length && r.active ? `<button type="button" class="btn" data-action="sauter">${r.sauterDate ? 'Ne plus ignorer' : 'Ignorer le prochain'}</button>` : ''}
+          <button type="button" class="btn btn-danger" data-action="supprimer">🗑 Supprimer</button>
+        </div>
+      </div>`;
+    return `<div class="alarme ${r.active ? '' : 'off'} ${ouvert ? 'ouverte' : ''}" data-id="${r.id}">
+      <div class="a-tete" data-action="ouvrir">
+        <div class="a-infos">
+          ${r.nom ? `<div class="a-nom">${echapper(r.nom)}</div>` : ''}
+          <div class="a-heure">${r.heure}</div>
+          <div class="a-resume">${resumeReveil(r)}</div>
+        </div>
+        <label class="interrupteur" aria-label="Activer"><input type="checkbox" data-champ="active" ${r.active ? 'checked' : ''}><span></span></label>
+      </div>${details}
+    </div>`;
+  }).join('');
+}
+
+function toast(texte, action, rappel) {
+  const t = $('toast');
+  t.innerHTML = echapper(texte) + (action ? ` <button type="button" class="btn-toast">${action}</button>` : '');
+  t.hidden = false;
+  if (action) t.querySelector('.btn-toast').onclick = () => { rappel(); t.hidden = true; };
+  clearTimeout(toast.minuteur);
+  toast.minuteur = setTimeout(() => { t.hidden = true; }, 5000);
+}
+function annoncer(r) {
+  const p = r.active && prochainReveil(new Date(), r);
+  if (p) toast(`Réveil réglé ${dansCombien(p.T)}`);
+}
+
+function ajouterReveil() {
+  const r = nouveauReveil({ heure: '07:00', jours: [], dateUnique: prochaineDate('07:00') });
+  config.reveils.push(r); sauverConfig();
+  reveilOuvert = r.id; afficherReveils(); annoncer(r);
+  const champ = document.querySelector(`.alarme[data-id="${r.id}"] input[data-champ="heure"]`);
+  if (champ) { champ.scrollIntoView({ block: 'center' }); try { champ.showPicker(); } catch { champ.focus(); } }
+}
+
+function clicReveils(ev) {
+  if (ev.target.closest('.interrupteur')) return; // géré par « change »
+  const el = ev.target.closest('.alarme'); if (!el) return;
+  const r = config.reveils.find((x) => x.id === el.dataset.id); if (!r) return;
+  const action = ev.target.closest('[data-action]')?.dataset.action;
+  if (action === 'ouvrir') { reveilOuvert = reveilOuvert === r.id ? null : r.id; afficherReveils(); }
+  if (action === 'sauter') {
+    const p = prochainReveil(new Date(), { ...r, sauterDate: null });
+    r.sauterDate = r.sauterDate ? null : (p ? cleJour(p.T) : null);
+    sauverConfig(); afficherReveils(); tic(true);
+    if (r.sauterDate) toast(`Réveil du ${fmtJourLong.format(dateEvt(r.sauterDate))} ignoré`);
+  }
+  if (action === 'supprimer') {
+    const index = config.reveils.indexOf(r);
+    config.reveils.splice(index, 1); sauverConfig();
+    reveilOuvert = null; afficherReveils(); tic(true);
+    toast('Réveil supprimé', 'Annuler', () => { config.reveils.splice(index, 0, r); sauverConfig(); afficherReveils(); tic(true); });
+  }
+}
+
+function changementReveils(ev) {
+  const el = ev.target.closest('.alarme'); if (!el) return;
+  const r = config.reveils.find((x) => x.id === el.dataset.id); if (!r) return;
+  const champ = ev.target.dataset.champ;
+  if (champ === 'active') r.active = ev.target.checked;
+  else if (champ === 'heure') r.heure = ev.target.value || r.heure;
+  else if (champ === 'nom') r.nom = ev.target.value.trim();
+  else if (champ === 'aubeMin') r.aubeMin = Math.min(60, Math.max(1, Number(ev.target.value) || 20));
+  else if (champ === 'monteeMin') r.monteeMin = Math.min(30, Math.max(1, Number(ev.target.value) || 10));
+  else if (ev.target.dataset.jour !== undefined) {
+    r.jours = [...el.querySelectorAll('input[data-jour]:checked')].map((i) => Number(i.dataset.jour));
+  }
+  // Un réveil « une seule fois » se recale sur la prochaine occurrence de son heure
+  if (!r.jours.length && (champ === 'active' || champ === 'heure' || ev.target.dataset.jour !== undefined)) r.dateUnique = r.active ? prochaineDate(r.heure) : null;
+  if (r.jours.length) r.dateUnique = null;
+  if (champ === 'heure' || ev.target.dataset.jour !== undefined) r.sauterDate = null;
+  sauverConfig(); afficherReveils(); tic(true);
+  if (champ === 'active' || champ === 'heure') annoncer(r);
 }
 
 function testerReveil() {
-  fermerReglages();
+  fermerReglages(); fermerReveils();
   const T = Date.now() + MIN;
   lancerAube({ T, dureeAube: MIN, dureeMontee: MIN, cle: 'test', test: true });
 }
@@ -593,8 +752,13 @@ function demarrer() {
   $('btn-fermer').addEventListener('click', fermerReglages);
   $('form-reglages').addEventListener('submit', enregistrerReglages);
   $('btn-ville').addEventListener('click', chercherVille);
-  $('btn-sauter').addEventListener('click', sauterProchain);
   $('btn-test').addEventListener('click', testerReveil);
+  $('btn-gerer-reveils').addEventListener('click', () => { fermerReglages(); ouvrirReveils(); });
+  $('info-reveil').addEventListener('click', ouvrirReveils);
+  $('btn-fermer-reveils').addEventListener('click', fermerReveils);
+  $('btn-ajouter').addEventListener('click', ajouterReveil);
+  $('liste-reveils').addEventListener('click', clicReveils);
+  $('liste-reveils').addEventListener('change', changementReveils);
   $('btn-ecouter').addEventListener('click', ecouter);
   $('fichier-musique').addEventListener('change', choisirMusique);
   $('btn-musique-defaut').addEventListener('click', musiqueDefaut);

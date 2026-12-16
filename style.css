@@ -114,3 +114,39 @@ input[type=file] { display: block; margin-top: .6vh; color: var(--texte-doux); }
   .colonnes { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .heure { font-size: 16vw; }
 }
+
+/* ---------- RÉVEILS (façon Horloge Pixel) ---------- */
+.info-reveil { cursor: pointer; }
+.liste-reveils { display: flex; flex-direction: column; gap: 1.6vh; margin: 2vh 0; }
+.alarme { background: #0d0d0d; border: 1px solid #1e1e1e; border-radius: 22px; padding: 1.8vh 2.2vw; }
+.alarme.ouverte { border-color: #3a2a16; background: #110c07; }
+.a-tete { display: flex; align-items: center; justify-content: space-between; gap: 2vw; cursor: pointer; }
+.a-nom { font-size: 2.1vh; color: var(--texte-doux); }
+.a-heure { font-size: 7.5vh; font-weight: 300; line-height: 1.1; color: #e2e2e2; font-variant-numeric: tabular-nums; }
+.a-resume { font-size: 2.1vh; color: var(--accent); opacity: .85; }
+.alarme.off .a-heure, .alarme.off .a-nom { color: #555; }
+.alarme.off .a-resume { color: #555; opacity: 1; }
+.a-details { margin-top: 1.5vh; border-top: 1px solid #222; padding-top: 1vh; }
+.a-details .jours label { padding: 1vh 1.4vw; }
+.a-details .jours label.coche { background: #3a2a16; border-color: #6b4a22; color: #f0c48c; }
+.a-details .jours input { display: none; }
+.deux { display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; }
+.btn-danger { color: #d98a8a; border-color: #3a1a1a; }
+
+.interrupteur { position: relative; width: 7.2vh; height: 4vh; flex: none; margin: 0 !important; }
+.interrupteur input { opacity: 0; width: 0; height: 0; }
+.interrupteur span { position: absolute; inset: 0; background: #2a2a2a; border-radius: 999px; transition: background .2s; }
+.interrupteur span::before { content: ''; position: absolute; width: 3vh; height: 3vh; left: .5vh; top: .5vh; background: #888; border-radius: 50%; transition: transform .2s, background .2s; }
+.interrupteur input:checked + span { background: #6b4a22; }
+.interrupteur input:checked + span::before { transform: translateX(3.2vh); background: #f0c48c; }
+
+.fab {
+  position: fixed; right: 4vw; bottom: 4vh; width: 9vh; height: 9vh; border-radius: 28px;
+  background: #3a2a16; color: #f0c48c; border: 0; font-size: 5vh; line-height: 1; cursor: pointer; z-index: 11;
+}
+.toast {
+  position: fixed; left: 50%; bottom: 4vh; transform: translateX(-50%); z-index: 12;
+  background: #1c1c1c; color: #ddd; border-radius: 12px; padding: 1.4vh 2vw; font-size: 2.2vh;
+  display: flex; gap: 2vw; align-items: center;
+}
+.btn-toast { background: none; border: 0; color: #f0c48c; font: inherit; font-weight: 600; cursor: pointer; }
