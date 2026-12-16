@@ -43,6 +43,7 @@ html, body {
 .meteo-actuelle { display: flex; align-items: center; gap: 1.5vw; }
 .meteo-icone { font-size: 7vh; opacity: .8; filter: saturate(.6); }
 .meteo-temp { font-size: 8vh; font-weight: 200; }
+.meteo-extra { display: flex; flex-direction: column; gap: .4vh; font-size: 2.4vh; color: var(--texte-doux); margin-left: 1vw; }
 .meteo-desc { font-size: 2.6vh; color: var(--texte-doux); margin-top: .5vh; }
 .meteo-jour { font-size: 2.4vh; color: var(--texte-doux); margin-top: 1vh; }
 .meteo-prevision { display: flex; justify-content: space-between; margin-top: 2vh; font-size: 2.1vh; color: var(--texte-doux); }

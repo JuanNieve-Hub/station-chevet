@@ -1,6 +1,6 @@
 /* Service worker : garde l'appli en cache pour que l'horloge et le réveil marchent sans réseau */
-const CACHE = 'station-chevet-v1.2.1';
-const FICHIERS = ['./', 'index.html', 'style.css?v=1.2.1', 'app.js?v=1.2.1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'station-chevet-v1.2.2';
+const FICHIERS = ['./', 'index.html', 'style.css?v=1.2.2', 'app.js?v=1.2.2', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));

@@ -3,7 +3,7 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.2.1';
+const VERSION = 'v1.2.2';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -380,14 +380,20 @@ const METEO = {
 const meteoTxt = (c) => (METEO[c] || ['—'])[0];
 const meteoIcone = (c, jour = 1) => { const m = METEO[c]; if (!m) return ''; return (!jour && m[2]) ? m[2] : m[1]; };
 
+/* Direction d'où vient le vent, en points cardinaux */
+function directionVent(deg) {
+  if (deg == null) return '';
+  return ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(deg / 45) % 8];
+}
+
 let derniereMeteo = 0;
 async function rafraichirMeteo(force = false) {
   if (!force && Date.now() - derniereMeteo < 20 * MIN) return;
   derniereMeteo = Date.now();
   const { lat, lon } = config.ville;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    '&current=temperature_2m,weather_code,is_day' +
-    '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+    '&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m' +
+    '&hourly=temperature_2m,weather_code,precipitation_probability,is_day,wind_speed_10m' +
     '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
     '&timezone=auto&forecast_days=2';
   try {
@@ -407,6 +413,9 @@ function afficherMeteo(d, ancienne) {
   $('meteo-temp').textContent = Math.round(c.temperature_2m) + '°';
   $('meteo-icone').textContent = meteoIcone(c.weather_code, c.is_day);
   $('meteo-desc').textContent = meteoTxt(c.weather_code) + (ancienne ? ` · données de ${hhmm(new Date(ancienne))}` : '');
+  const rafales = Math.round(c.wind_gusts_10m ?? 0), vent = Math.round(c.wind_speed_10m ?? 0);
+  $('meteo-ressenti').textContent = `Ressenti ${Math.round(c.apparent_temperature ?? c.temperature_2m)}°`;
+  $('meteo-vent').textContent = `💨 ${vent} km/h ${directionVent(c.wind_direction_10m)}` + (rafales >= vent + 10 ? ` · rafales ${rafales}` : '');
   const dl = d.daily;
   $('meteo-jour').textContent = `Min ${Math.round(dl.temperature_2m_min[0])}° · Max ${Math.round(dl.temperature_2m_max[0])}° · Pluie ${dl.precipitation_probability_max[0] ?? 0} %`;
   // 4 créneaux toutes les 3 h à partir de l'heure suivante
@@ -417,7 +426,7 @@ function afficherMeteo(d, ancienne) {
   for (let k = 0; k < 4; k++) {
     const i = i0 + k * 3; if (i >= h.time.length) break;
     const t = new Date(h.time[i]);
-    html.push(`<div>${pad(t.getHours())} h<span class="p-icone">${meteoIcone(h.weather_code[i], h.is_day[i])}</span>${Math.round(h.temperature_2m[i])}°<br><small>${h.precipitation_probability[i] ?? 0} %</small></div>`);
+    html.push(`<div>${pad(t.getHours())} h<span class="p-icone">${meteoIcone(h.weather_code[i], h.is_day[i])}</span>${Math.round(h.temperature_2m[i])}°<br><small>${h.precipitation_probability[i] ?? 0} % · ${Math.round(h.wind_speed_10m?.[i] ?? 0)} km/h</small></div>`);
   }
   $('meteo-prevision').innerHTML = html.join('');
 }
