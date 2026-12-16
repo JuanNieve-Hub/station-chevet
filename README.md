@@ -21,7 +21,7 @@ Une fois installée, l'appli fonctionne **sans réseau** : l'horloge, le mode nu
 
 | Mode | Ce qu'on voit | Comment on y entre | Comment on en sort |
 |---|---|---|---|
-| **Jour** | Heure, date, météo, agenda, boutons | Toucher l'écran en mode nuit, ou fin du réveil | — |
+| **Jour** | Heure, date, météo, agenda, boutons ▶ YouTube · Brave · Spotify · ☾ Nuit · ⚙ | Toucher l'écran en mode nuit, ou fin du réveil | — |
 | **Nuit** | Heure seule, rouge-ambre très sombre, qui change de place chaque minute | Bouton ☾ Nuit · retour de YouTube · 1 min sans toucher pendant la plage de nuit | Toucher l'écran |
 | **Réveil** | L'écran passe du noir au rouge, à l'orange puis au blanc chaud ; la musique monte de 0 au maximum | Automatique à l'heure réglée | Toucher l'écran n'importe où |
 
@@ -34,7 +34,7 @@ Anti-marquage OLED : fond noir pur, pas de blanc pur fixe, tout l'affichage se d
 - **Nuit** : plage horaire de retour automatique en mode nuit, intensité de l'horloge de nuit, luminosité du mode jour.
 - **Météo** : ville (Carcassonne par défaut).
 - **Agenda** : adresse du script + jeton (voir ci-dessous).
-- **YouTube** : nom du paquet de l'appli à ouvrir (`app.revanced.android.youtube` par défaut).
+- **Applis** : noms des paquets ouverts par les boutons (`app.revanced.android.youtube`, `com.brave.browser`, `com.spotify.music` par défaut). À ne changer que si un bouton n'ouvre pas la bonne appli.
 
 > Le volume de la tablette n'est pas réglable par une page web : garder le **volume multimédia** autour de 60 %. MacroDroid le remet à ce niveau après YouTube.
 
@@ -56,7 +56,7 @@ Anti-marquage OLED : fond noir pur, pas de blanc pur fixe, tout l'affichage se d
 
 ## 5. Lien avec MacroDroid
 
-- Le bouton **▶ YouTube + dodo** ouvre YouTube ReVanced ; la macro « minuteur » de MacroDroid se déclenche à l'ouverture de l'appli.
+- Le bouton **▶ YouTube** ouvre YouTube ReVanced ; la macro « minuteur » de MacroDroid se déclenche à l'ouverture de l'appli.
 - À la fin du minuteur, MacroDroid rouvre **Chevet** (action « Lancer une application »). Si plus de 5 minutes se sont écoulées depuis l'appui sur le bouton, l'appli passe toute seule en **mode nuit**.
 - Variante : faire ouvrir par MacroDroid l'adresse `https://juannieve-hub.github.io/station-chevet/?mode=nuit` pour forcer le mode nuit.
 

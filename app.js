@@ -3,7 +3,7 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.1.0';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -25,6 +25,8 @@ const CONFIG_DEFAUT = {
   agendaUrl: '',
   agendaJeton: '',
   paquetYoutube: 'app.revanced.android.youtube',
+  paquetBrave: 'com.brave.browser',
+  paquetSpotify: 'com.spotify.music',
   musiqueNom: null,                 // nom du MP3 choisi, null = son intégré
 };
 
@@ -443,15 +445,20 @@ function afficherAgenda() {
 const echapper = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ------------------------------------------------------------------ */
-/* YouTube + dodo                                                      */
+/* Lancement des applis (YouTube, Brave, Spotify)                      */
 /* ------------------------------------------------------------------ */
-function lancerYoutube() {
-  localStorage.setItem('sc-dodo', String(Date.now()));
-  const paquet = config.paquetYoutube || CONFIG_DEFAUT.paquetYoutube;
-  // Ouvre l'appli YouTube choisie (ReVanced) ; MacroDroid prend le relais pour le minuteur
-  location.href = `intent://www.youtube.com/#Intent;scheme=https;package=${paquet};end`;
+function ouvrirAppli(adresse, paquet) {
+  // Lien « intent » de Chrome : ouvre l'adresse directement dans l'appli indiquée
+  location.href = `intent://${adresse}#Intent;scheme=https;package=${paquet};end`;
 }
-/* Au retour (MacroDroid rouvre l'appli) : mode nuit si l'endormissement a duré ≥ 5 min */
+function lancerYoutube() {
+  // Mémorise l'heure : au retour (fin du minuteur MacroDroid), passage en mode nuit
+  localStorage.setItem('sc-dodo', String(Date.now()));
+  ouvrirAppli('www.youtube.com/', config.paquetYoutube || CONFIG_DEFAUT.paquetYoutube);
+}
+const lancerBrave = () => ouvrirAppli('search.brave.com/', config.paquetBrave || CONFIG_DEFAUT.paquetBrave);
+const lancerSpotify = () => ouvrirAppli('open.spotify.com/', config.paquetSpotify || CONFIG_DEFAUT.paquetSpotify);
+/* Au retour de YouTube (MacroDroid rouvre l'appli) : mode nuit si l'endormissement a duré ≥ 5 min */
 function verifierRetourDodo() {
   const t = Number(localStorage.getItem('sc-dodo') || 0);
   if (!t) return;
@@ -465,7 +472,7 @@ function verifierRetourDodo() {
 /* ------------------------------------------------------------------ */
 function ouvrirReglages() {
   const f = $('form-reglages');
-  for (const k of ['alarmeHeure', 'aubeMin', 'monteeMin', 'nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'agendaUrl', 'agendaJeton', 'paquetYoutube']) f.elements[k].value = config[k];
+  for (const k of ['alarmeHeure', 'aubeMin', 'monteeMin', 'nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
   f.elements.alarmeActive.checked = config.alarmeActive;
   f.elements.nuitAuto.checked = config.nuitAuto;
   $('jours').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((j) =>
@@ -494,6 +501,8 @@ function enregistrerReglages(ev) {
     agendaUrl: f.elements.agendaUrl.value.trim(),
     agendaJeton: f.elements.agendaJeton.value.trim(),
     paquetYoutube: f.elements.paquetYoutube.value.trim() || CONFIG_DEFAUT.paquetYoutube,
+    paquetBrave: f.elements.paquetBrave.value.trim() || CONFIG_DEFAUT.paquetBrave,
+    paquetSpotify: f.elements.paquetSpotify.value.trim() || CONFIG_DEFAUT.paquetSpotify,
   });
   sauverConfig();
   appliquerIntensites();
@@ -577,6 +586,8 @@ function demarrer() {
   appliquerIntensites();
   document.addEventListener('pointerdown', interaction, true);
   $('btn-youtube').addEventListener('click', lancerYoutube);
+  $('btn-brave').addEventListener('click', lancerBrave);
+  $('btn-spotify').addEventListener('click', lancerSpotify);
   $('btn-nuit').addEventListener('click', () => changerMode('nuit'));
   $('btn-reglages').addEventListener('click', ouvrirReglages);
   $('btn-fermer').addEventListener('click', fermerReglages);
