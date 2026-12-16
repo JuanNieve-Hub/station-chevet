@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Station de chevet</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="mode-jour">
+
+<!-- ===== MODE JOUR ===== -->
+<main id="jour" class="vue">
+  <div class="decale" id="jour-contenu">
+    <section class="bloc-heure">
+      <div id="heure" class="heure">--:--</div>
+      <div id="date" class="date"></div>
+      <div id="info-reveil" class="info-reveil"></div>
+    </section>
+
+    <section class="colonnes">
+      <div class="carte" id="meteo">
+        <h2 id="meteo-ville">Météo</h2>
+        <div class="meteo-actuelle">
+          <span id="meteo-icone" class="meteo-icone"></span>
+          <span id="meteo-temp" class="meteo-temp">--°</span>
+        </div>
+        <div id="meteo-desc" class="meteo-desc">Chargement…</div>
+        <div id="meteo-jour" class="meteo-jour"></div>
+        <div id="meteo-prevision" class="meteo-prevision"></div>
+      </div>
+
+      <div class="carte" id="agenda">
+        <h2>Agenda</h2>
+        <ul id="agenda-liste" class="agenda-liste"><li class="vide">Chargement…</li></ul>
+      </div>
+    </section>
+  </div>
+
+  <nav class="barre decale" id="barre">
+    <button id="btn-youtube" class="btn btn-principal">▶ YouTube + dodo</button>
+    <button id="btn-nuit" class="btn">☾ Nuit</button>
+    <button id="btn-reglages" class="btn btn-discret" aria-label="Réglages">⚙</button>
+  </nav>
+  <div id="avertissement-son" class="avertissement" hidden>Touchez l'écran une fois pour armer le son du réveil</div>
+</main>
+
+<!-- ===== MODE NUIT ===== -->
+<div id="nuit" class="vue" hidden>
+  <div id="nuit-horloge" class="nuit-horloge">
+    <div id="nuit-heure">--:--</div>
+    <div id="nuit-reveil" class="nuit-reveil"></div>
+  </div>
+</div>
+
+<!-- ===== MODE RÉVEIL ===== -->
+<div id="aube" class="vue" hidden>
+  <div id="aube-contenu" class="aube-contenu">
+    <div id="aube-heure" class="aube-heure">--:--</div>
+    <div class="aube-aide">Touchez l'écran pour arrêter</div>
+  </div>
+</div>
+
+<!-- ===== RÉGLAGES ===== -->
+<div id="reglages" class="reglages" hidden>
+  <div class="reglages-fenetre">
+    <header class="reglages-entete">
+      <h1>Réglages</h1>
+      <button id="btn-fermer" class="btn">Fermer</button>
+    </header>
+
+    <form id="form-reglages" autocomplete="off">
+      <fieldset>
+        <legend>Réveil</legend>
+        <label class="ligne"><input type="checkbox" name="alarmeActive"> Réveil activé</label>
+        <label>Heure <input type="time" name="alarmeHeure" required></label>
+        <div class="jours" id="jours"></div>
+        <label>Durée de l'aube (min) <input type="number" name="aubeMin" min="1" max="60"></label>
+        <label>Montée du son (min) <input type="number" name="monteeMin" min="1" max="30"></label>
+        <p class="aide">L'aube commence avant l'heure du réveil et atteint le blanc chaud à l'heure pile. La musique démarre à volume 0 et atteint son maximum à l'heure pile.</p>
+        <div class="ligne-boutons">
+          <button type="button" id="btn-sauter" class="btn">Sauter le prochain réveil</button>
+          <button type="button" id="btn-test" class="btn">Tester le réveil (2 min)</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Musique du réveil</legend>
+        <p id="musique-actuelle" class="aide"></p>
+        <label>Choisir un MP3 de la tablette <input type="file" id="fichier-musique" accept="audio/*"></label>
+        <div class="ligne-boutons">
+          <button type="button" id="btn-ecouter" class="btn">Écouter 10 s</button>
+          <button type="button" id="btn-musique-defaut" class="btn">Revenir au son intégré</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Nuit</legend>
+        <label class="ligne"><input type="checkbox" name="nuitAuto"> Repasser en mode nuit après 1 min sans toucher, pendant la plage :</label>
+        <label>De <input type="time" name="nuitDebut"></label>
+        <label>À <input type="time" name="nuitFin"></label>
+        <label>Intensité de l'horloge de nuit <input type="range" name="nuitIntensite" min="0.15" max="1" step="0.05"></label>
+        <label>Luminosité du mode jour <input type="range" name="jourIntensite" min="0.3" max="1" step="0.05"></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Météo</legend>
+        <label>Ville <input type="text" name="villeRecherche" placeholder="ex. Carcassonne"></label>
+        <button type="button" id="btn-ville" class="btn">Chercher la ville</button>
+        <p id="ville-actuelle" class="aide"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Agenda Google</legend>
+        <label>Adresse du script (…/exec) <input type="url" name="agendaUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label>Jeton secret <input type="text" name="agendaJeton" spellcheck="false"></label>
+        <p class="aide">Ces deux valeurs restent sur cette tablette ; elles ne sont jamais envoyées ailleurs que vers ton script Google.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>YouTube</legend>
+        <label>Nom du paquet de l'appli <input type="text" name="paquetYoutube" spellcheck="false"></label>
+      </fieldset>
+
+      <div class="ligne-boutons">
+        <button type="submit" class="btn btn-principal">Enregistrer</button>
+      </div>
+      <p class="aide" id="version"></p>
+    </form>
+  </div>
+</div>
+
+<audio id="lecteur" loop preload="auto"></audio>
+<script src="app.js"></script>
+</body>
+</html>

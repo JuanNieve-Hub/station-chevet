@@ -1,0 +1,610 @@
+/* Station de chevet — Galaxy Tab S5e
+   Modes : jour (tableau de bord) · nuit (horloge seule) · aube (réveil progressif)
+   Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
+'use strict';
+
+const VERSION = 'v1.0.0';
+const $ = (id) => document.getElementById(id);
+
+/* ------------------------------------------------------------------ */
+/* Configuration (stockée sur la tablette uniquement)                  */
+/* ------------------------------------------------------------------ */
+const CONFIG_DEFAUT = {
+  alarmeActive: true,
+  alarmeHeure: '07:00',
+  jours: [1, 2, 3, 4, 5],          // 0 = dimanche … 6 = samedi
+  aubeMin: 20,
+  monteeMin: 10,
+  sauterDate: null,                 // 'AAAA-MM-JJ' d'un réveil à ignorer
+  nuitAuto: true,
+  nuitDebut: '23:00',
+  nuitFin: '07:00',
+  nuitIntensite: 0.4,
+  jourIntensite: 0.8,
+  ville: { nom: 'Carcassonne', lat: 43.2130, lon: 2.3491 },
+  agendaUrl: '',
+  agendaJeton: '',
+  paquetYoutube: 'app.revanced.android.youtube',
+  musiqueNom: null,                 // nom du MP3 choisi, null = son intégré
+};
+
+function chargerConfig() {
+  try {
+    const c = JSON.parse(localStorage.getItem('sc-config') || '{}');
+    return { ...CONFIG_DEFAUT, ...c, ville: { ...CONFIG_DEFAUT.ville, ...(c.ville || {}) } };
+  } catch { return { ...CONFIG_DEFAUT }; }
+}
+let config = chargerConfig();
+function sauverConfig() { localStorage.setItem('sc-config', JSON.stringify(config)); }
+
+/* ------------------------------------------------------------------ */
+/* Outils de date                                                      */
+/* ------------------------------------------------------------------ */
+const pad = (n) => String(n).padStart(2, '0');
+const cleJour = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const MIN = 60000;
+const JOURS_COURTS = ['dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam'];
+const fmtDate = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+const fmtJourLong = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+function aHeure(base, hm) {
+  const [h, m] = hm.split(':').map(Number);
+  const d = new Date(base); d.setHours(h, m, 0, 0); return d;
+}
+function minutesDuJour(d) { return d.getHours() * 60 + d.getMinutes(); }
+function dansPlage(d, debut, fin) {
+  const m = minutesDuJour(d);
+  const [a, b] = [debut, fin].map((x) => { const [h, mm] = x.split(':').map(Number); return h * 60 + mm; });
+  return a <= b ? (m >= a && m < b) : (m >= a || m < b);
+}
+
+/* Heure du réveil pour un jour donné, ou null */
+function reveilPour(jour) {
+  if (!config.alarmeActive) return null;
+  if (!config.jours.includes(jour.getDay())) return null;
+  if (config.sauterDate === cleJour(jour)) return null;
+  return aHeure(jour, config.alarmeHeure);
+}
+/* Prochain réveil à venir (dans les 8 jours) */
+function prochainReveil(maintenant = new Date()) {
+  for (let i = 0; i < 8; i++) {
+    const j = new Date(maintenant); j.setDate(j.getDate() + i);
+    const t = reveilPour(j);
+    if (t && t > maintenant) return t;
+  }
+  return null;
+}
+function libelleReveil(t, maintenant = new Date()) {
+  if (!t) return '';
+  const demain = new Date(maintenant); demain.setDate(demain.getDate() + 1);
+  let quand;
+  if (cleJour(t) === cleJour(maintenant)) quand = "aujourd'hui";
+  else if (cleJour(t) === cleJour(demain)) quand = 'demain';
+  else quand = JOURS_COURTS[t.getDay()] + '.';
+  return `⏰ ${hhmm(t)} ${quand}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Modes d'affichage                                                   */
+/* ------------------------------------------------------------------ */
+let mode = 'jour';
+let derniereInteraction = Date.now();
+
+function changerMode(m) {
+  mode = m;
+  $('jour').hidden = m !== 'jour';
+  $('nuit').hidden = m !== 'nuit';
+  $('aube').hidden = m !== 'aube';
+  document.body.className = 'mode-' + m;
+  if (m === 'nuit') { placerHorlogeNuit(); }
+  if (m === 'jour') { derniereInteraction = Date.now(); rafraichirMeteo(); rafraichirAgenda(); }
+  tic(true);
+}
+
+function appliquerIntensites() {
+  document.documentElement.style.setProperty('--jour', config.jourIntensite);
+  document.documentElement.style.setProperty('--nuit', config.nuitIntensite);
+}
+
+/* Anti-marquage : petit décalage en mode jour, position aléatoire en mode nuit */
+function decalerJour() {
+  const dx = Math.round(Math.random() * 20 - 10), dy = Math.round(Math.random() * 12 - 6);
+  document.querySelectorAll('.decale').forEach((el) => { el.style.transform = `translate(${dx}px, ${dy}px)`; });
+}
+function placerHorlogeNuit() {
+  const el = $('nuit-horloge');
+  const w = el.offsetWidth || 300, h = el.offsetHeight || 150;
+  const W = window.innerWidth, H = window.innerHeight;
+  const mx = W * 0.05, my = H * 0.08;
+  el.style.left = Math.round(mx + Math.random() * Math.max(0, W - w - 2 * mx)) + 'px';
+  el.style.top = Math.round(my + Math.random() * Math.max(0, H - h - 2 * my)) + 'px';
+}
+
+/* ------------------------------------------------------------------ */
+/* Horloge principale (chaque seconde)                                 */
+/* ------------------------------------------------------------------ */
+let derniereMinute = -1;
+function tic(force = false) {
+  const n = new Date();
+  const txt = hhmm(n);
+  if ($('heure').textContent !== txt) $('heure').textContent = txt;
+  if ($('nuit-heure').textContent !== txt) $('nuit-heure').textContent = txt;
+  if ($('aube-heure').textContent !== txt) $('aube-heure').textContent = txt;
+
+  if (n.getMinutes() !== derniereMinute || force) {
+    derniereMinute = n.getMinutes();
+    $('date').textContent = fmtDate.format(n);
+    majInfoReveil(n);
+    if (mode === 'jour') decalerJour();
+    if (mode === 'nuit') placerHorlogeNuit();
+    if (mode === 'jour' && $('agenda-liste').dataset.ok) afficherAgenda(); // enlève les évènements passés
+  }
+
+  verifierReveil(n);
+  if (mode === 'aube') animerAube(n);
+
+  // Retour automatique en mode nuit
+  if (mode === 'jour' && $('reglages').hidden && config.nuitAuto &&
+      dansPlage(n, config.nuitDebut, config.nuitFin) && Date.now() - derniereInteraction > MIN) {
+    changerMode('nuit');
+  }
+}
+
+function majInfoReveil(n) {
+  const t = prochainReveil(n);
+  let txt = t ? libelleReveil(t, n) : (config.alarmeActive ? '' : 'Réveil désactivé');
+  if (config.sauterDate && config.sauterDate >= cleJour(n)) txt += ' · réveil du ' + JOURS_COURTS[dateEvt(config.sauterDate).getDay()] + '. sauté';
+  $('info-reveil').textContent = txt;
+  $('nuit-reveil').textContent = t && (t - n) < 14 * 3600000 ? libelleReveil(t, n) : '';
+}
+
+/* ------------------------------------------------------------------ */
+/* Réveil : aube simulée + musique progressive                         */
+/* ------------------------------------------------------------------ */
+let aube = null; // { T, dureeAube, dureeMontee, cle, test, sonLance }
+
+function verifierReveil(n) {
+  if (aube) return;
+  const deja = localStorage.getItem('sc-dernier-reveil');
+  for (const decalage of [0, 1]) {               // aujourd'hui et demain (réveil juste après minuit)
+    const j = new Date(n); j.setDate(j.getDate() + decalage);
+    const T = reveilPour(j);
+    if (!T) continue;
+    const cle = cleJour(T);
+    const debut = T - config.aubeMin * MIN, fin = T.getTime() + 30 * MIN;
+    if (n >= debut && n < fin && deja !== cle) {
+      lancerAube({ T: T.getTime(), dureeAube: config.aubeMin * MIN, dureeMontee: config.monteeMin * MIN, cle });
+      return;
+    }
+  }
+}
+
+function lancerAube(opts) {
+  aube = { ...opts, sonLance: false };
+  changerMode('aube');
+}
+
+const ETAPES_AUBE = [ // [progression, r, g, b]
+  [0.00, 0, 0, 0],
+  [0.30, 60, 4, 0],      // rouge profond
+  [0.55, 150, 40, 0],    // rouge-orangé
+  [0.75, 230, 110, 20],  // orange
+  [0.90, 255, 180, 90],
+  [1.00, 255, 222, 175], // blanc chaud (jamais blanc pur)
+];
+function couleurAube(p) {
+  for (let i = 1; i < ETAPES_AUBE.length; i++) {
+    const [p1, ...c1] = ETAPES_AUBE[i];
+    const [p0, ...c0] = ETAPES_AUBE[i - 1];
+    if (p <= p1) {
+      const k = (p - p0) / (p1 - p0);
+      return c0.map((v, j) => Math.round(v + (c1[j] - v) * k));
+    }
+  }
+  return ETAPES_AUBE[ETAPES_AUBE.length - 1].slice(1);
+}
+
+function animerAube(n) {
+  if (!aube) return;
+  const t = n.getTime();
+  const p = Math.min(1, Math.max(0, (t - (aube.T - aube.dureeAube)) / aube.dureeAube));
+  const [r, g, b] = couleurAube(p);
+  $('aube').style.background = `rgb(${r},${g},${b})`;
+  $('aube-contenu').style.color = p < 0.5 ? `rgba(255,170,110,${0.12 + p * 0.3})` : 'rgba(40,15,0,.55)';
+
+  // Musique : démarre à 0, atteint le maximum à l'heure du réveil
+  const debutSon = aube.T - aube.dureeMontee;
+  if (t >= debutSon) {
+    const v = Math.min(1, Math.max(0, (t - debutSon) / aube.dureeMontee));
+    const lecteur = $('lecteur');
+    lecteur.volume = Math.max(0.0, Math.min(1, v * v)); // courbe douce pour l'oreille
+    if (!aube.sonLance || lecteur.paused) {
+      aube.sonLance = true;
+      lecteur.play().catch(() => { aube && (aube.sonLance = false); }); // nouvel essai à la seconde suivante
+    }
+  }
+  // Arrêt automatique 30 min après l'heure du réveil (protection de l'écran)
+  if (t > aube.T + (aube.test ? 2 * MIN : 30 * MIN)) arreterAube();
+}
+
+function arreterAube() {
+  if (!aube) return;
+  if (!aube.test) localStorage.setItem('sc-dernier-reveil', aube.cle);
+  if (config.sauterDate && config.sauterDate <= cleJour(new Date())) { config.sauterDate = null; sauverConfig(); }
+  aube = null;
+  const l = $('lecteur'); l.pause(); l.currentTime = 0;
+  $('aube').style.background = '#000';
+  changerMode('jour');
+}
+
+/* ------------------------------------------------------------------ */
+/* Son : son intégré (généré sur place, libre de droits) ou MP3 perso  */
+/* ------------------------------------------------------------------ */
+function idb() {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open('station-chevet', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('fichiers');
+    r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
+  });
+}
+async function idbLire(cle) {
+  const db = await idb();
+  return new Promise((ok) => { const q = db.transaction('fichiers').objectStore('fichiers').get(cle); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); });
+}
+async function idbEcrire(cle, val) {
+  const db = await idb();
+  return new Promise((ok, ko) => { const tx = db.transaction('fichiers', 'readwrite'); tx.objectStore('fichiers').put(val, cle); tx.oncomplete = ok; tx.onerror = () => ko(tx.error); });
+}
+
+/* Nappe douce + clochettes, 48 s, bouclée sans couture */
+async function genererSonIntegre() {
+  const sr = 22050, boucle = 48, total = 60;
+  const ctx = new OfflineAudioContext(1, sr * total, sr);
+  const sortie = ctx.createGain(); sortie.gain.value = 0.9; sortie.connect(ctx.destination);
+  const f = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+  const accords = [[48, 55, 59, 64, 67], [45, 52, 57, 60, 64, 71], [41, 48, 55, 57, 64], [43, 50, 55, 59, 62, 69]];
+  accords.forEach((acc, i) => {
+    const t0 = i * 12;
+    acc.forEach((note) => {
+      for (const [type, vol, det] of [['sine', 0.06, 0], ['triangle', 0.025, 4]]) {
+        const o = ctx.createOscillator(); o.type = type; o.frequency.value = f(note); o.detune.value = det;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0, t0);
+        g.gain.linearRampToValueAtTime(vol, t0 + 4);
+        g.gain.setValueAtTime(vol, t0 + 11);
+        g.gain.linearRampToValueAtTime(0, t0 + 16);
+        o.connect(g).connect(sortie); o.start(t0); o.stop(t0 + 16.1);
+      }
+    });
+  });
+  const penta = [72, 74, 76, 79, 81, 84, 86, 88];
+  let graine = 7; const alea = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
+  for (let t = 1; t < boucle; t += 1.5 + alea() * 1.5) {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f(penta[Math.floor(alea() * penta.length)]);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + 3.5);
+    o.connect(g).connect(sortie); o.start(t); o.stop(t + 3.6);
+  }
+  const rendu = await ctx.startRendering();
+  const d = rendu.getChannelData(0);
+  const n = sr * boucle;
+  const pcm = new Float32Array(n);
+  for (let i = 0; i < n; i++) pcm[i] = d[i] + (i + n < d.length ? d[i + n] : 0); // la queue revient au début
+  return new Blob([encoderWav(pcm, sr)], { type: 'audio/wav' });
+}
+function encoderWav(pcm, sr) {
+  const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
+  const ecr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  ecr(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); ecr(8, 'WAVE'); ecr(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ecr(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+  return buf;
+}
+
+let urlSon = null;
+async function preparerSon() {
+  let blob = null;
+  if (config.musiqueNom) blob = await idbLire('musique').catch(() => null);
+  if (!blob) blob = await genererSonIntegre();
+  if (urlSon) URL.revokeObjectURL(urlSon);
+  urlSon = URL.createObjectURL(blob);
+  const l = $('lecteur'); l.src = urlSon; l.load();
+  $('musique-actuelle').textContent = config.musiqueNom ? `Musique actuelle : ${config.musiqueNom}` : 'Musique actuelle : son intégré (nappe douce, libre de droits)';
+}
+
+/* Débloque la lecture audio au premier toucher (sécurité en plus du mode « appli installée ») */
+let sonArme = false;
+function armerSon() {
+  if (sonArme || aube) return;
+  const l = $('lecteur');
+  if (!l.src) return;
+  l.muted = true;
+  l.play().then(() => { l.pause(); l.currentTime = 0; l.muted = false; sonArme = true; $('avertissement-son').hidden = true; })
+    .catch(() => { l.muted = false; });
+}
+
+/* ------------------------------------------------------------------ */
+/* Météo (Open-Meteo, sans clé)                                        */
+/* ------------------------------------------------------------------ */
+const METEO = {
+  0: ['Ciel dégagé', '☀️', '🌙'], 1: ['Plutôt dégagé', '🌤️', '🌙'], 2: ['Partiellement nuageux', '⛅', '☁️'], 3: ['Couvert', '☁️'],
+  45: ['Brouillard', '🌫️'], 48: ['Brouillard givrant', '🌫️'],
+  51: ['Bruine légère', '🌦️'], 53: ['Bruine', '🌦️'], 55: ['Bruine forte', '🌧️'], 56: ['Bruine verglaçante', '🌧️'], 57: ['Bruine verglaçante', '🌧️'],
+  61: ['Pluie faible', '🌦️'], 63: ['Pluie', '🌧️'], 65: ['Forte pluie', '🌧️'], 66: ['Pluie verglaçante', '🌧️'], 67: ['Pluie verglaçante', '🌧️'],
+  71: ['Neige faible', '🌨️'], 73: ['Neige', '🌨️'], 75: ['Forte neige', '❄️'], 77: ['Grains de neige', '🌨️'],
+  80: ['Averses', '🌦️'], 81: ['Averses', '🌧️'], 82: ['Fortes averses', '🌧️'], 85: ['Averses de neige', '🌨️'], 86: ['Averses de neige', '🌨️'],
+  95: ['Orage', '⛈️'], 96: ['Orage et grêle', '⛈️'], 99: ['Orage et grêle', '⛈️'],
+};
+const meteoTxt = (c) => (METEO[c] || ['—'])[0];
+const meteoIcone = (c, jour = 1) => { const m = METEO[c]; if (!m) return ''; return (!jour && m[2]) ? m[2] : m[1]; };
+
+let derniereMeteo = 0;
+async function rafraichirMeteo(force = false) {
+  if (!force && Date.now() - derniereMeteo < 20 * MIN) return;
+  derniereMeteo = Date.now();
+  const { lat, lon } = config.ville;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    '&current=temperature_2m,weather_code,is_day' +
+    '&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
+    '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+    '&timezone=auto&forecast_days=2';
+  try {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    localStorage.setItem('sc-meteo', JSON.stringify({ quand: Date.now(), data }));
+    afficherMeteo(data, null);
+  } catch {
+    const c = JSON.parse(localStorage.getItem('sc-meteo') || 'null');
+    if (c) afficherMeteo(c.data, c.quand); else $('meteo-desc').textContent = 'Météo indisponible';
+  }
+}
+function afficherMeteo(d, ancienne) {
+  $('meteo-ville').textContent = 'Météo · ' + config.ville.nom;
+  const c = d.current;
+  $('meteo-temp').textContent = Math.round(c.temperature_2m) + '°';
+  $('meteo-icone').textContent = meteoIcone(c.weather_code, c.is_day);
+  $('meteo-desc').textContent = meteoTxt(c.weather_code) + (ancienne ? ` · données de ${hhmm(new Date(ancienne))}` : '');
+  const dl = d.daily;
+  $('meteo-jour').textContent = `Min ${Math.round(dl.temperature_2m_min[0])}° · Max ${Math.round(dl.temperature_2m_max[0])}° · Pluie ${dl.precipitation_probability_max[0] ?? 0} %`;
+  // 4 créneaux toutes les 3 h à partir de l'heure suivante
+  const h = d.hourly, maintenant = Date.now();
+  let i0 = h.time.findIndex((t) => new Date(t).getTime() > maintenant);
+  if (i0 < 0) i0 = 0;
+  const html = [];
+  for (let k = 0; k < 4; k++) {
+    const i = i0 + k * 3; if (i >= h.time.length) break;
+    const t = new Date(h.time[i]);
+    html.push(`<div>${pad(t.getHours())} h<span class="p-icone">${meteoIcone(h.weather_code[i], h.is_day[i])}</span>${Math.round(h.temperature_2m[i])}°<br><small>${h.precipitation_probability[i] ?? 0} %</small></div>`);
+  }
+  $('meteo-prevision').innerHTML = html.join('');
+}
+
+/* ------------------------------------------------------------------ */
+/* Agenda (script Google Apps Script personnel, protégé par jeton)     */
+/* ------------------------------------------------------------------ */
+let derniereAgenda = 0;
+let evenements = [];
+let agendaMessage = '';
+async function rafraichirAgenda(force = false) {
+  if (!config.agendaUrl || !config.agendaJeton) {
+    evenements = []; agendaMessage = 'Agenda non configuré (⚙ Réglages)'; afficherAgenda(); return;
+  }
+  if (!force && Date.now() - derniereAgenda < 15 * MIN) return;
+  derniereAgenda = Date.now();
+  try {
+    const url = config.agendaUrl + (config.agendaUrl.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(config.agendaJeton);
+    const r = await fetch(url, { cache: 'no-store', redirect: 'follow' });
+    const data = await r.json();
+    if (data.error) throw new Error(data.error);
+    evenements = data.events || [];
+    agendaMessage = '';
+    localStorage.setItem('sc-agenda', JSON.stringify({ quand: Date.now(), events: evenements }));
+  } catch (e) {
+    const c = JSON.parse(localStorage.getItem('sc-agenda') || 'null');
+    if (c) { evenements = c.events; agendaMessage = `Hors ligne · données de ${hhmm(new Date(c.quand))}`; }
+    else { evenements = []; agendaMessage = String(e.message) === 'unauthorized' ? 'Jeton refusé — vérifie les réglages' : 'Agenda injoignable'; }
+  }
+  afficherAgenda();
+}
+function dateEvt(v) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d); }
+  return new Date(v);
+}
+function afficherAgenda() {
+  const ul = $('agenda-liste');
+  const n = new Date();
+  const auj = cleJour(n), dem = (() => { const d = new Date(n); d.setDate(d.getDate() + 1); return cleJour(d); })();
+  const avenir = evenements
+    .map((e) => ({ ...e, S: dateEvt(e.s), E: dateEvt(e.e) }))
+    .filter((e) => e.E > n)
+    .sort((a, b) => a.S - b.S);
+  const lignes = []; let jourCourant = null, nb = 0;
+  for (const e of avenir) {
+    if (nb >= 7) break;
+    const debutAffiche = e.S < n ? n : e.S;
+    const k = cleJour(debutAffiche);
+    if (k !== jourCourant) {
+      jourCourant = k;
+      const titre = k === auj ? "Aujourd'hui" : k === dem ? 'Demain' : fmtJourLong.format(debutAffiche);
+      lignes.push(`<li class="jour-titre">${titre}</li>`);
+    }
+    const h = e.a ? 'Journée' : `${hhmm(e.S)}–${hhmm(e.E)}`;
+    lignes.push(`<li><span class="h">${h}</span><span class="t">${echapper(e.t || '(sans titre)')}</span></li>`);
+    nb++;
+  }
+  if (!nb) lignes.push(`<li class="vide">${agendaMessage || 'Rien de prévu cette semaine'}</li>`);
+  else if (agendaMessage) lignes.push(`<li class="vide">${agendaMessage}</li>`);
+  ul.innerHTML = lignes.join('');
+  ul.dataset.ok = '1';
+}
+const echapper = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ------------------------------------------------------------------ */
+/* YouTube + dodo                                                      */
+/* ------------------------------------------------------------------ */
+function lancerYoutube() {
+  localStorage.setItem('sc-dodo', String(Date.now()));
+  const paquet = config.paquetYoutube || CONFIG_DEFAUT.paquetYoutube;
+  // Ouvre l'appli YouTube choisie (ReVanced) ; MacroDroid prend le relais pour le minuteur
+  location.href = `intent://www.youtube.com/#Intent;scheme=https;package=${paquet};end`;
+}
+/* Au retour (MacroDroid rouvre l'appli) : mode nuit si l'endormissement a duré ≥ 5 min */
+function verifierRetourDodo() {
+  const t = Number(localStorage.getItem('sc-dodo') || 0);
+  if (!t) return;
+  localStorage.removeItem('sc-dodo');
+  const ecoule = Date.now() - t;
+  if (ecoule >= 5 * MIN && ecoule < 8 * 3600000 && mode !== 'aube') changerMode('nuit');
+}
+
+/* ------------------------------------------------------------------ */
+/* Réglages                                                            */
+/* ------------------------------------------------------------------ */
+function ouvrirReglages() {
+  const f = $('form-reglages');
+  for (const k of ['alarmeHeure', 'aubeMin', 'monteeMin', 'nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'agendaUrl', 'agendaJeton', 'paquetYoutube']) f.elements[k].value = config[k];
+  f.elements.alarmeActive.checked = config.alarmeActive;
+  f.elements.nuitAuto.checked = config.nuitAuto;
+  $('jours').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((j) =>
+    `<label><input type="checkbox" value="${j}" ${config.jours.includes(j) ? 'checked' : ''}> ${JOURS_COURTS[j]}</label>`).join('');
+  $('ville-actuelle').textContent = `Ville actuelle : ${config.ville.nom}`;
+  $('version').textContent = `Station de chevet ${VERSION}`;
+  $('reglages').hidden = false;
+}
+function fermerReglages() { $('reglages').hidden = true; derniereInteraction = Date.now(); }
+
+function enregistrerReglages(ev) {
+  ev.preventDefault();
+  const f = ev.target;
+  const ancienAgenda = config.agendaUrl + config.agendaJeton;
+  Object.assign(config, {
+    alarmeActive: f.elements.alarmeActive.checked,
+    alarmeHeure: f.elements.alarmeHeure.value || '07:00',
+    jours: [...$('jours').querySelectorAll('input:checked')].map((i) => Number(i.value)),
+    aubeMin: Math.min(60, Math.max(1, Number(f.elements.aubeMin.value) || 20)),
+    monteeMin: Math.min(30, Math.max(1, Number(f.elements.monteeMin.value) || 10)),
+    nuitAuto: f.elements.nuitAuto.checked,
+    nuitDebut: f.elements.nuitDebut.value || '23:00',
+    nuitFin: f.elements.nuitFin.value || '07:00',
+    nuitIntensite: Number(f.elements.nuitIntensite.value),
+    jourIntensite: Number(f.elements.jourIntensite.value),
+    agendaUrl: f.elements.agendaUrl.value.trim(),
+    agendaJeton: f.elements.agendaJeton.value.trim(),
+    paquetYoutube: f.elements.paquetYoutube.value.trim() || CONFIG_DEFAUT.paquetYoutube,
+  });
+  sauverConfig();
+  appliquerIntensites();
+  if (ancienAgenda !== config.agendaUrl + config.agendaJeton) rafraichirAgenda(true);
+  fermerReglages();
+  tic(true);
+}
+
+async function chercherVille() {
+  const q = $('form-reglages').elements.villeRecherche.value.trim();
+  if (!q) return;
+  $('ville-actuelle').textContent = 'Recherche…';
+  try {
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=fr&format=json`);
+    const d = await r.json();
+    const v = d.results && d.results[0];
+    if (!v) { $('ville-actuelle').textContent = 'Ville introuvable'; return; }
+    config.ville = { nom: v.name, lat: v.latitude, lon: v.longitude };
+    sauverConfig();
+    $('ville-actuelle').textContent = `Ville actuelle : ${v.name} (${v.admin1 || v.country || ''})`;
+    rafraichirMeteo(true);
+  } catch { $('ville-actuelle').textContent = 'Recherche impossible (pas de réseau ?)'; }
+}
+
+function sauterProchain() {
+  const t = prochainReveil();
+  if (!t) return;
+  config.sauterDate = cleJour(t);
+  sauverConfig();
+  $('btn-sauter').textContent = `Réveil du ${JOURS_COURTS[t.getDay()]}. ${hhmm(t)} sauté ✓`;
+  tic(true);
+}
+
+function testerReveil() {
+  fermerReglages();
+  const T = Date.now() + MIN;
+  lancerAube({ T, dureeAube: MIN, dureeMontee: MIN, cle: 'test', test: true });
+}
+
+let ecouteMinuteur = null;
+function ecouter() {
+  const l = $('lecteur');
+  if (aube) return;
+  clearTimeout(ecouteMinuteur);
+  l.currentTime = 0; l.volume = 0.6; l.play().catch(() => {});
+  ecouteMinuteur = setTimeout(() => { if (!aube) { l.pause(); l.currentTime = 0; } }, 10000);
+}
+
+async function choisirMusique(ev) {
+  const fichier = ev.target.files && ev.target.files[0];
+  if (!fichier) return;
+  await idbEcrire('musique', fichier);
+  config.musiqueNom = fichier.name; sauverConfig();
+  await preparerSon();
+}
+async function musiqueDefaut() {
+  config.musiqueNom = null; sauverConfig();
+  await idbEcrire('musique', null).catch(() => {});
+  await preparerSon();
+}
+
+/* ------------------------------------------------------------------ */
+/* Écran toujours allumé (en plus du réglage ADB)                      */
+/* ------------------------------------------------------------------ */
+let verrou = null;
+async function garderEcranAllume() {
+  try { if ('wakeLock' in navigator && document.visibilityState === 'visible') verrou = await navigator.wakeLock.request('screen'); } catch { /* sans gravité */ }
+}
+
+/* ------------------------------------------------------------------ */
+/* Démarrage                                                           */
+/* ------------------------------------------------------------------ */
+function interaction(ev) {
+  derniereInteraction = Date.now();
+  armerSon();
+  if (mode === 'aube') { ev.preventDefault(); ev.stopPropagation(); arreterAube(); return; }
+  if (mode === 'nuit') { ev.preventDefault(); ev.stopPropagation(); changerMode('jour'); }
+}
+
+function demarrer() {
+  appliquerIntensites();
+  document.addEventListener('pointerdown', interaction, true);
+  $('btn-youtube').addEventListener('click', lancerYoutube);
+  $('btn-nuit').addEventListener('click', () => changerMode('nuit'));
+  $('btn-reglages').addEventListener('click', ouvrirReglages);
+  $('btn-fermer').addEventListener('click', fermerReglages);
+  $('form-reglages').addEventListener('submit', enregistrerReglages);
+  $('btn-ville').addEventListener('click', chercherVille);
+  $('btn-sauter').addEventListener('click', sauterProchain);
+  $('btn-test').addEventListener('click', testerReveil);
+  $('btn-ecouter').addEventListener('click', ecouter);
+  $('fichier-musique').addEventListener('change', choisirMusique);
+  $('btn-musique-defaut').addEventListener('click', musiqueDefaut);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { garderEcranAllume(); verifierRetourDodo(); tic(true); }
+  });
+
+  // Retour depuis MacroDroid via l'adresse …/?mode=nuit
+  const params = new URLSearchParams(location.search);
+  if (params.get('mode') === 'nuit') { localStorage.removeItem('sc-dodo'); history.replaceState(null, '', location.pathname); changerMode('nuit'); }
+  else { verifierRetourDodo(); changerMode(mode); }
+
+  preparerSon().then(() => { setTimeout(() => { if (!sonArme) $('avertissement-son').hidden = false; }, 3000); });
+  rafraichirMeteo(true);
+  rafraichirAgenda(true);
+  garderEcranAllume();
+  setInterval(tic, 1000);
+  setInterval(() => { if (mode === 'jour') { rafraichirMeteo(); rafraichirAgenda(); } }, 5 * MIN);
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+demarrer();
