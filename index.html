@@ -8,7 +8,7 @@
 <title>Station de chevet</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=1.2.1">
 </head>
 <body class="mode-jour">
 
@@ -145,6 +145,13 @@
 </div>
 
 <audio id="lecteur" loop preload="auto"></audio>
-<script src="app.js"></script>
+<script>
+  /* Si le script plante, on l'affiche au lieu de rester bloqué sur « --:-- » */
+  window.addEventListener('error', function (e) {
+    var d = document.getElementById('date');
+    if (d) d.textContent = 'Erreur : ' + e.message + ' — fermez et rouvrez l\'appli';
+  });
+</script>
+<script src="app.js?v=1.2.1"></script>
 </body>
 </html>
