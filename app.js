@@ -3,7 +3,7 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.2.2';
+const VERSION = 'v1.3.0';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -23,7 +23,18 @@ const CONFIG_DEFAUT = {
   paquetBrave: 'com.brave.browser',
   paquetSpotify: 'com.spotify.music',
   musiqueNom: null,                 // nom du MP3 choisi, null = son intégré
+  reveilVolumeMax: 0.5,             // volume atteint à l'heure du réveil (part du volume multimédia)
 };
+
+/* Volume du réveil selon l'avancement de la montée (0 → 1).
+   Montée régulière en décibels (comme l'oreille l'entend) sur 40 dB :
+   presque rien au début, audible dans les dernières minutes, maximum à l'heure pile. */
+function volumeMontee(v) {
+  v = Math.min(1, Math.max(0, v));
+  const plancher = Math.pow(10, -40 / 20);
+  const g = (Math.pow(10, -40 * (1 - v) / 20) - plancher) / (1 - plancher);
+  return Math.min(1, Math.max(0, g * config.reveilVolumeMax));
+}
 
 function chargerConfig() {
   try {
@@ -246,7 +257,7 @@ function animerAube(n) {
   if (t >= debutSon) {
     const v = Math.min(1, Math.max(0, (t - debutSon) / aube.dureeMontee));
     const lecteur = $('lecteur');
-    lecteur.volume = Math.max(0.0, Math.min(1, v * v)); // courbe douce pour l'oreille
+    lecteur.volume = volumeMontee(v);
     if (!aube.sonLance || lecteur.paused) {
       aube.sonLance = true;
       lecteur.play().catch(() => { aube && (aube.sonLance = false); }); // nouvel essai à la seconde suivante
@@ -519,7 +530,7 @@ function verifierRetourDodo() {
 /* ------------------------------------------------------------------ */
 function ouvrirReglages() {
   const f = $('form-reglages');
-  for (const k of ['nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
+  for (const k of ['nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'reveilVolumeMax', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
   f.elements.nuitAuto.checked = config.nuitAuto;
   $('ville-actuelle').textContent = `Ville actuelle : ${config.ville.nom}`;
   $('version').textContent = `Station de chevet ${VERSION}`;
@@ -537,6 +548,7 @@ function enregistrerReglages(ev) {
     nuitFin: f.elements.nuitFin.value || '07:00',
     nuitIntensite: Number(f.elements.nuitIntensite.value),
     jourIntensite: Number(f.elements.jourIntensite.value),
+    reveilVolumeMax: Number(f.elements.reveilVolumeMax.value),
     agendaUrl: f.elements.agendaUrl.value.trim(),
     agendaJeton: f.elements.agendaJeton.value.trim(),
     paquetYoutube: f.elements.paquetYoutube.value.trim() || CONFIG_DEFAUT.paquetYoutube,
@@ -715,7 +727,7 @@ function ecouter() {
   const l = $('lecteur');
   if (aube) return;
   clearTimeout(ecouteMinuteur);
-  l.currentTime = 0; l.volume = 0.6; l.play().catch(() => {});
+  l.currentTime = 0; l.volume = config.reveilVolumeMax; l.play().catch(() => {}); // volume final du réveil
   ecouteMinuteur = setTimeout(() => { if (!aube) { l.pause(); l.currentTime = 0; } }, 10000);
 }
 
