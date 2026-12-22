@@ -3,7 +3,7 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.6.2';
+const VERSION = 'v1.6.3';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
