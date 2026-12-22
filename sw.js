@@ -1,6 +1,6 @@
 /* Service worker : garde l'appli en cache pour que l'horloge et le réveil marchent sans réseau */
-const CACHE = 'station-chevet-v1.6.0';
-const FICHIERS = ['./', 'index.html', 'style.css?v=1.6.0', 'app.js?v=1.6.0', 'recettes.js?v=1.6.0', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/youtube.png', 'icons/brave.png', 'icons/spotify.png', 'icons/windscribe.png', 'fonts/ui-400.woff2', 'fonts/ui-500.woff2', 'fonts/ui-600.woff2', 'fonts/outfit.woff2', 'fonts/playfair-display.woff2', 'fonts/abril-fatface.woff2', 'fonts/rozha-one.woff2', 'fonts/dm-serif-display.woff2', 'fonts/bodoni-moda.woff2', 'fonts/orbitron.woff2', 'fonts/chakra-petch.woff2', 'fonts/oswald.woff2', 'fonts/inter.woff2', 'fonts/nunito.woff2', 'fonts/figtree.woff2'];
+const CACHE = 'station-chevet-v1.6.1';
+const FICHIERS = ['./', 'index.html', 'style.css?v=1.6.1', 'app.js?v=1.6.1', 'recettes.js?v=1.6.1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/youtube.png', 'icons/brave.png', 'icons/spotify.png', 'icons/windscribe.png', 'fonts/ui-400.woff2', 'fonts/ui-500.woff2', 'fonts/ui-600.woff2', 'fonts/outfit.woff2', 'fonts/playfair-display.woff2', 'fonts/abril-fatface.woff2', 'fonts/rozha-one.woff2', 'fonts/dm-serif-display.woff2', 'fonts/bodoni-moda.woff2', 'fonts/orbitron.woff2', 'fonts/chakra-petch.woff2', 'fonts/oswald.woff2', 'fonts/inter.woff2', 'fonts/nunito.woff2', 'fonts/figtree.woff2'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));

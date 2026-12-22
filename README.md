@@ -24,7 +24,7 @@ Les polices de `fonts/` sont sous licence OFL (textes joints). « ui » est Inte
 | Mode | Ce qu'on voit | Comment on y entre | Comment on en sort |
 |---|---|---|---|
 | **Jour** | Heure, date, météo, agenda, boutons YouTube · Brave · Spotify · Recettes · Nuit · Réglages (appui long sur ⚙ : bouton VPN pendant 20 s) | Toucher l'horloge, appui long en mode nuit, ou fin du réveil | — |
-| **Horloge** | Heure seule, en grand, qui change de place chaque minute | 10 min sans toucher sur l'accueil (réglable) | Un appui |
+| **Horloge** | Heure seule, en grand, qui change de place chaque minute | Option désactivée par défaut (⚙ : 5, 10 ou 30 min sans toucher) | Un appui |
 | **Nuit** | Heure seule, rouge-ambre très sombre ; un appui l'éclaircit 5 s | Bouton ☾ Nuit · retour de YouTube | Appui long (1 s), ou le réveil |
 | **Réveil** | L'écran passe du noir au rouge, à l'orange puis au blanc chaud ; la musique monte de 0 au maximum | Automatique à l'heure de chaque réveil actif | Toucher l'écran n'importe où |
 

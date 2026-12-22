@@ -3,7 +3,7 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.6.0';
+const VERSION = 'v1.6.1';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id);
 const CONFIG_DEFAUT = {
   police: 'playfair-display',
   reveils: null,                    // liste des réveils (voir nouveauReveil)
-  horlogeDelai: 10,                 // minutes sans toucher avant l'horloge en grand (0 = jamais)
+  horlogeApres: 0,                  // option : minutes sans toucher avant l'horloge en grand (0 = désactivée)
   nuitIntensite: 0.4,
   jourIntensite: 0.8,
   ville: { nom: 'Carcassonne', lat: 43.2130, lon: 2.3491 },
@@ -198,7 +198,7 @@ function tic(force = false) {
 
   // Horloge en grand après un moment sans toucher (le mode nuit, lui, ne s'active qu'à la demande)
   if (mode === 'jour' && document.visibilityState === 'visible' && $('reglages').hidden && $('reveils').hidden && $('recettes').hidden &&
-      config.horlogeDelai > 0 && Date.now() - derniereInteraction >= config.horlogeDelai * MIN) {
+      config.horlogeApres > 0 && Date.now() - derniereInteraction >= config.horlogeApres * MIN) {
     changerMode('horloge');
   }
 }
@@ -547,7 +547,7 @@ function verifierRetourDodo() {
 /* ------------------------------------------------------------------ */
 function ouvrirReglages() {
   const f = $('form-reglages');
-  for (const k of ['police', 'horlogeDelai', 'nuitIntensite', 'jourIntensite', 'reveilVolumeMax', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
+  for (const k of ['police', 'horlogeApres', 'nuitIntensite', 'jourIntensite', 'reveilVolumeMax', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
   $('ville-actuelle').textContent = `Ville actuelle : ${config.ville.nom}`;
   $('version').textContent = `Station de chevet ${VERSION}`;
   $('reglages').hidden = false;
@@ -559,7 +559,7 @@ function enregistrerReglages(ev) {
   const f = ev.target;
   const ancienAgenda = config.agendaUrl + config.agendaJeton;
   Object.assign(config, {
-    horlogeDelai: Number(f.elements.horlogeDelai.value),
+    horlogeApres: Number(f.elements.horlogeApres.value),
     nuitIntensite: Number(f.elements.nuitIntensite.value),
     jourIntensite: Number(f.elements.jourIntensite.value),
     reveilVolumeMax: Number(f.elements.reveilVolumeMax.value),
