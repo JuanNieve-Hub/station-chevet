@@ -15,6 +15,19 @@
   font-family: "Outfit"; src: url("fonts/outfit.woff2") format("woff2");
   font-weight: 100 900; font-display: block;
 }
+/* Polices au choix pour l'heure (toutes OFL, voir fonts/) */
+@font-face { font-family: "h-playfair-display"; src: url("fonts/playfair-display.woff2") format("woff2"); font-weight: 900; font-display: block; }
+@font-face { font-family: "h-abril-fatface"; src: url("fonts/abril-fatface.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "h-rozha-one"; src: url("fonts/rozha-one.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "h-dm-serif-display"; src: url("fonts/dm-serif-display.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "h-bodoni-moda"; src: url("fonts/bodoni-moda.woff2") format("woff2"); font-weight: 600; font-display: block; }
+@font-face { font-family: "h-orbitron"; src: url("fonts/orbitron.woff2") format("woff2"); font-weight: 600; font-display: block; }
+@font-face { font-family: "h-chakra-petch"; src: url("fonts/chakra-petch.woff2") format("woff2"); font-weight: 600; font-display: block; }
+@font-face { font-family: "h-oswald"; src: url("fonts/oswald.woff2") format("woff2"); font-weight: 500; font-display: block; }
+@font-face { font-family: "h-inter"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 200; font-display: block; }
+@font-face { font-family: "h-nunito"; src: url("fonts/nunito.woff2") format("woff2"); font-weight: 600; font-display: block; }
+@font-face { font-family: "h-figtree"; src: url("fonts/figtree.woff2") format("woff2"); font-weight: 600; font-display: block; }
+.heure, #nuit-heure, .aube-heure, .a-heure { font-variant-numeric: lining-nums tabular-nums; }
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%; background: #000; color: var(--texte);
@@ -31,8 +44,8 @@ html, body {
 #jour-contenu { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .bloc-heure { text-align: center; margin-bottom: 2vh; }
 .heure {
-  font-family: "Outfit", system-ui, sans-serif;
-  font-size: min(22vh, 16vw); font-weight: 300; line-height: 1;
+  font-family: var(--police-heure, "Outfit"), system-ui, sans-serif;
+  font-size: min(22vh, 16vw); font-weight: var(--graisse-heure, 300); line-height: 1;
   letter-spacing: -0.01em; color: #d8d8d8;
 }
 .date { font-size: 3.4vh; color: var(--texte-doux); margin-top: 0.6vh; }
@@ -86,15 +99,15 @@ html, body {
   transition: left 3s ease, top 3s ease;
 }
 #nuit-heure {
-  font-family: "Outfit", system-ui, sans-serif;
-  font-size: min(24vh, 18vw); font-weight: 450; line-height: 1; letter-spacing: -0.01em;
+  font-family: var(--police-heure, "Outfit"), system-ui, sans-serif;
+  font-size: min(24vh, 18vw); font-weight: var(--graisse-heure, 450); line-height: 1; letter-spacing: -0.01em;
 }
 .nuit-reveil { font-size: 2.6vh; opacity: .7; margin-top: 1vh; }
 
 /* ---------- AUBE ---------- */
 #aube { background: #000; display: flex; align-items: center; justify-content: center; }
 .aube-contenu { text-align: center; color: rgba(0,0,0,.55); transition: color 10s; }
-.aube-heure { font-family: "Outfit", system-ui, sans-serif; font-size: min(22vh, 16vw); font-weight: 400; }
+.aube-heure { font-family: var(--police-heure, "Outfit"), system-ui, sans-serif; font-size: min(22vh, 16vw); font-weight: var(--graisse-heure, 400); }
 .aube-aide { font-size: 2.6vh; }
 
 /* ---------- RÉGLAGES ---------- */
@@ -132,7 +145,7 @@ input[type=file] { display: block; margin-top: .6vh; color: var(--texte-doux); }
 .alarme.ouverte { border-color: #3a2a16; background: #110c07; }
 .a-tete { display: flex; align-items: center; justify-content: space-between; gap: 2vw; cursor: pointer; }
 .a-nom { font-size: 2.1vh; color: var(--texte-doux); }
-.a-heure { font-family: "Outfit", system-ui, sans-serif; font-size: 7.5vh; font-weight: 300; line-height: 1.1; color: #e2e2e2; font-variant-numeric: tabular-nums; }
+.a-heure { font-family: var(--police-heure, "Outfit"), system-ui, sans-serif; font-size: 7.5vh; font-weight: var(--graisse-heure, 300); line-height: 1.1; color: #e2e2e2; font-variant-numeric: tabular-nums; }
 .a-resume { font-size: 2.1vh; color: var(--accent); opacity: .85; }
 .alarme.off .a-heure, .alarme.off .a-nom { color: #555; }
 .alarme.off .a-resume { color: #555; opacity: 1; }
@@ -160,3 +173,79 @@ input[type=file] { display: block; margin-top: .6vh; color: var(--texte-doux); }
   display: flex; gap: 2vw; align-items: center;
 }
 .btn-toast { background: none; border: 0; color: #f0c48c; font: inherit; font-weight: 600; cursor: pointer; }
+
+.apercu-police { font-family: var(--police-heure, "Outfit"), system-ui, sans-serif; font-weight: var(--graisse-heure, 300); font-variant-numeric: lining-nums; font-size: 10vh; line-height: 1.2; text-align: center; color: #d8d8d8; }
+select { display: block; width: 100%; margin-top: .6vh; font: inherit; font-size: 2.4vh; background: #0d0d0d; color: var(--texte); border: 1px solid #2a2a2a; border-radius: 10px; padding: 1vh 1vw; color-scheme: dark; }
+
+/* ================= Refonte « verre » ================= */
+@font-face { font-family: "ui"; src: url("fonts/ui-400.woff2") format("woff2"); font-weight: 400; }
+@font-face { font-family: "ui"; src: url("fonts/ui-500.woff2") format("woff2"); font-weight: 500; }
+@font-face { font-family: "ui"; src: url("fonts/ui-600.woff2") format("woff2"); font-weight: 600; }
+:root { --texte: #dcdce2; --texte-doux: #b9b9c4; --texte-faible: #8b8b95; --accent: #e8b98a;
+  --verre: linear-gradient(160deg, rgba(255,255,255,.11), rgba(255,255,255,.04)); --filet: rgba(255,255,255,.13); --reflet: inset 0 1px 0 rgba(255,255,255,.16); }
+html, body { font-family: "ui", system-ui, sans-serif; }
+.ic { width: 1.25em; height: 1.25em; flex: none; vertical-align: -.22em; }
+.logo { height: 1.25em; width: auto; flex: none; }
+
+/* Halos de couleur derrière le verre (mode jour et panneaux) */
+.halos { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.halos i { position: absolute; width: 70vw; height: 70vw; border-radius: 50%; }
+.halos i:nth-child(1) { left: -20vw; top: -5vh; background: radial-gradient(closest-side, rgba(70,90,200,.42), transparent); }
+.halos i:nth-child(2) { right: -22vw; top: -15vh; background: radial-gradient(closest-side, rgba(190,100,70,.34), transparent); }
+.halos i:nth-child(3) { left: 25vw; bottom: -45vw; background: radial-gradient(closest-side, rgba(40,140,140,.34), transparent); }
+.decale-halos { transition: transform 4s ease; }
+#jour-contenu, #jour .barre { position: relative; }
+
+.date { font-size: 3vh; font-weight: 500; margin: 0; }
+.info-reveil { display: inline-flex; align-items: center; gap: .6em; margin-top: 1vh; padding: .8vh 2.2vh; border-radius: 999px; background: rgba(255,255,255,.07); border: 1px solid var(--filet); opacity: 1; }
+.colonnes { gap: 2vw; }
+.carte, .alarme, fieldset { background: var(--verre); border: 1px solid var(--filet); border-radius: 4vh; box-shadow: var(--reflet); -webkit-backdrop-filter: blur(30px) saturate(160%); backdrop-filter: blur(30px) saturate(160%); }
+.carte { padding: 2.4vh 2.4vw; }
+.carte h2 { font-size: 2.3vh; font-weight: 600; color: var(--texte-doux); text-transform: none; letter-spacing: 0; }
+.meteo-icone { font-size: 8vh; opacity: 1; filter: none; display: flex; }
+.meteo-icone .ic { width: 9.5vh; height: 9.5vh; }
+.meteo-temp { font-weight: 400; }
+.meteo-prevision { border-top: 1px solid rgba(255,255,255,.1); padding-top: 1.4vh; }
+.meteo-prevision .p-icone { opacity: 1; filter: none; }
+.meteo-prevision .p-icone .ic { width: 4.2vh; height: 4.2vh; }
+.agenda-liste li { border-bottom: 0; align-items: center; }
+.agenda-liste li:not(.jour-titre):not(.vide)::before { content: ''; width: .5vh; height: 3.2vh; border-radius: 1vh; background: #8ea2ff; flex: none; }
+.agenda-liste li:nth-child(3n)::before { background: #e8b98a !important; }
+.agenda-liste li:nth-child(3n+1)::before { background: #72cfc4 !important; }
+.agenda-liste .jour-titre { text-transform: none; letter-spacing: 0; opacity: 1; font-weight: 600; }
+
+/* Barre de boutons façon dock */
+.barre { align-self: center; gap: .8vw; padding: 1.2vh; margin: 2vh 0 2.4vh; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid var(--filet); box-shadow: var(--reflet); -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .55em; background: rgba(255,255,255,.09); border: 1px solid var(--filet); color: var(--texte); font-weight: 500; }
+.btn:active { background: rgba(255,255,255,.2); }
+.barre .btn { background: transparent; border-color: transparent; height: 7.6vh; padding: 0 2.6vw; }
+.barre .btn:active { background: rgba(255,255,255,.12); }
+.barre .btn-principal { background: rgba(255,255,255,.18); color: #fff; font-weight: 600; }
+.barre .btn-discret { padding: 0 1.6vw; }
+.btn-principal { color: #fff; background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.2); }
+.btn-danger { color: #f0a0a0; border-color: rgba(240,120,120,.3); }
+.nuit-reveil .ic { margin-right: .45em; }
+
+/* Panneaux Réveils et Réglages */
+.reglages { background: radial-gradient(circle at 5% 0%, rgba(70,90,200,.3), transparent 45%), radial-gradient(circle at 100% 100%, rgba(190,100,70,.28), transparent 45%), #000; }
+.reglages h1 { font-weight: 600; }
+fieldset { padding: 1.8vh 2.4vw 2.2vh; }
+legend { font-weight: 600; }
+.alarme { padding: 2.2vh 2.8vw; }
+.alarme.ouverte { border-color: rgba(232,185,138,.45); background: var(--verre); }
+.alarme.off { background: rgba(255,255,255,.05); }
+.alarme.off .a-heure, .alarme.off .a-nom, .alarme.off .a-resume { color: #8b8b95; }
+.a-resume { color: var(--texte-doux); }
+.a-details { border-top-color: rgba(255,255,255,.12); }
+.a-details .jours label.coche, .jours label.coche { background: rgba(232,185,138,.25); border-color: rgba(232,185,138,.6); }
+input[type=time], input[type=number], input[type=text], input[type=url], select { background: rgba(0,0,0,.4); border-color: var(--filet); border-radius: 1.8vh; }
+.interrupteur { width: 8.4vh; height: 4.8vh; }
+.interrupteur span { background: #3a3a42; }
+.interrupteur span::before { width: 4vh; height: 4vh; left: .4vh; top: .4vh; background: #d5d5dc; }
+.interrupteur input:checked + span { background: #e0955a; }
+.interrupteur input:checked + span::before { transform: translateX(3.6vh); background: #fff; }
+.fab { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.25); color: #fff; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.toast { background: rgba(40,40,48,.92); border: 1px solid var(--filet); border-radius: 999px; }
+/* les raccourcis « font: » réinitialisent les chiffres : on force les chiffres alignés */
+.heure, #nuit-heure, .aube-heure, .a-heure, .apercu-police { font-variant-numeric: lining-nums tabular-nums !important; }
+.halos { inset: -140px; }

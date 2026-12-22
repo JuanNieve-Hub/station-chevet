@@ -17,11 +17,13 @@ Ce dépôt est public : il ne contient **aucun** jeton, mot de passe ni adresse 
 
 Une fois installée, l'appli fonctionne **sans réseau** : l'horloge, le mode nuit et le réveil n'ont besoin de rien d'autre que la tablette. Seules la météo et l'agenda utilisent Internet (les dernières données restent affichées en cas de coupure).
 
+Les polices de `fonts/` sont sous licence OFL (textes joints). « ui » est Inter. Les logos de `icons/` appartiennent à leurs marques.
+
 ## 2. Les trois modes
 
 | Mode | Ce qu'on voit | Comment on y entre | Comment on en sort |
 |---|---|---|---|
-| **Jour** | Heure, date, météo, agenda, boutons ▶ YouTube · Brave · Spotify · ☾ Nuit · ⚙ | Toucher l'écran en mode nuit, ou fin du réveil | — |
+| **Jour** | Heure, date, météo, agenda, boutons YouTube · Brave · Spotify · Nuit · Réglages | Toucher l'écran en mode nuit, ou fin du réveil | — |
 | **Nuit** | Heure seule, rouge-ambre très sombre, qui change de place chaque minute | Bouton ☾ Nuit · retour de YouTube · 1 min sans toucher pendant la plage de nuit | Toucher l'écran |
 | **Réveil** | L'écran passe du noir au rouge, à l'orange puis au blanc chaud ; la musique monte de 0 au maximum | Automatique à l'heure de chaque réveil actif | Toucher l'écran n'importe où |
 

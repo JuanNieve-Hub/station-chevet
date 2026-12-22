@@ -3,13 +3,14 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.3.0';
+const VERSION = 'v1.4.0';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
 /* Configuration (stockée sur la tablette uniquement)                  */
 /* ------------------------------------------------------------------ */
 const CONFIG_DEFAUT = {
+  police: 'playfair-display',
   reveils: null,                    // liste des réveils (voir nouveauReveil)
   nuitAuto: true,
   nuitDebut: '23:00',
@@ -118,7 +119,7 @@ function libelleReveil(t, maintenant = new Date()) {
   if (cleJour(t) === cleJour(maintenant)) quand = "aujourd'hui";
   else if (cleJour(t) === cleJour(demain)) quand = 'demain';
   else quand = JOURS_COURTS[t.getDay()] + '.';
-  return `⏰ ${hhmm(t)} ${quand}`;
+  return `${hhmm(t)} ${quand}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -138,6 +139,19 @@ function changerMode(m) {
   tic(true);
 }
 
+const GRAISSES_POLICE = { 'playfair-display': 900, 'abril-fatface': 400, 'rozha-one': 400, 'dm-serif-display': 400, 'bodoni-moda': 600, 'orbitron': 600, 'chakra-petch': 600, 'oswald': 500, 'inter': 200, 'nunito': 600, 'figtree': 600 };
+function appliquerPolice() {
+  const s = document.documentElement.style;
+  const graisse = GRAISSES_POLICE[config.police];
+  if (graisse) {
+    s.setProperty('--police-heure', `"h-${config.police}"`);
+    s.setProperty('--graisse-heure', graisse);
+  } else { // Outfit : graisses d'origine, différentes selon le mode
+    s.removeProperty('--police-heure');
+    s.removeProperty('--graisse-heure');
+  }
+}
+
 function appliquerIntensites() {
   document.documentElement.style.setProperty('--jour', config.jourIntensite);
   document.documentElement.style.setProperty('--nuit', config.nuitIntensite);
@@ -147,6 +161,8 @@ function appliquerIntensites() {
 function decalerJour() {
   const dx = Math.round(Math.random() * 20 - 10), dy = Math.round(Math.random() * 12 - 6);
   document.querySelectorAll('.decale').forEach((el) => { el.style.transform = `translate(${dx}px, ${dy}px)`; });
+  // les halos bougent davantage, pour ne pas marquer la dalle
+  document.querySelectorAll('.decale-halos').forEach((el) => { el.style.transform = `translate(${dx * 12}px, ${dy * 12}px)`; });
 }
 function placerHorlogeNuit() {
   const el = $('nuit-horloge');
@@ -189,8 +205,8 @@ function tic(force = false) {
 
 function majInfoReveil(n) {
   const p = prochainReveil(n);
-  $('info-reveil').textContent = p ? libelleReveil(p.T, n) + (p.r.nom ? ' · ' + p.r.nom : '') : '⏰ Aucun réveil';
-  $('nuit-reveil').textContent = p && (p.T - n) < 14 * 3600000 ? libelleReveil(p.T, n) : '';
+  $('info-reveil').innerHTML = icone('reveil') + echapper(p ? libelleReveil(p.T, n) + (p.r.nom ? ' · ' + p.r.nom : '') : 'Aucun réveil');
+  $('nuit-reveil').innerHTML = p && (p.T - n) < 14 * 3600000 ? icone('reveil') + echapper(libelleReveil(p.T, n)) : '';
   if (!$('reveils').hidden) majResumes(n);
 }
 
@@ -380,14 +396,15 @@ function armerSon() {
 /* Météo (Open-Meteo, sans clé)                                        */
 /* ------------------------------------------------------------------ */
 const METEO = {
-  0: ['Ciel dégagé', '☀️', '🌙'], 1: ['Plutôt dégagé', '🌤️', '🌙'], 2: ['Partiellement nuageux', '⛅', '☁️'], 3: ['Couvert', '☁️'],
-  45: ['Brouillard', '🌫️'], 48: ['Brouillard givrant', '🌫️'],
-  51: ['Bruine légère', '🌦️'], 53: ['Bruine', '🌦️'], 55: ['Bruine forte', '🌧️'], 56: ['Bruine verglaçante', '🌧️'], 57: ['Bruine verglaçante', '🌧️'],
-  61: ['Pluie faible', '🌦️'], 63: ['Pluie', '🌧️'], 65: ['Forte pluie', '🌧️'], 66: ['Pluie verglaçante', '🌧️'], 67: ['Pluie verglaçante', '🌧️'],
-  71: ['Neige faible', '🌨️'], 73: ['Neige', '🌨️'], 75: ['Forte neige', '❄️'], 77: ['Grains de neige', '🌨️'],
-  80: ['Averses', '🌦️'], 81: ['Averses', '🌧️'], 82: ['Fortes averses', '🌧️'], 85: ['Averses de neige', '🌨️'], 86: ['Averses de neige', '🌨️'],
-  95: ['Orage', '⛈️'], 96: ['Orage et grêle', '⛈️'], 99: ['Orage et grêle', '⛈️'],
+  0: ['Ciel dégagé', 'soleil', 'lune'], 1: ['Plutôt dégagé', 'eclaircies', 'lune'], 2: ['Partiellement nuageux', 'eclaircies', 'nuage'], 3: ['Couvert', 'nuage'],
+  45: ['Brouillard', 'brouillard'], 48: ['Brouillard givrant', 'brouillard'],
+  51: ['Bruine légère', 'pluie'], 53: ['Bruine', 'pluie'], 55: ['Bruine forte', 'pluie'], 56: ['Bruine verglaçante', 'pluie'], 57: ['Bruine verglaçante', 'pluie'],
+  61: ['Pluie faible', 'pluie'], 63: ['Pluie', 'pluie'], 65: ['Forte pluie', 'pluie'], 66: ['Pluie verglaçante', 'pluie'], 67: ['Pluie verglaçante', 'pluie'],
+  71: ['Neige faible', 'neige'], 73: ['Neige', 'neige'], 75: ['Forte neige', 'neige'], 77: ['Grains de neige', 'neige'],
+  80: ['Averses', 'pluie'], 81: ['Averses', 'pluie'], 82: ['Fortes averses', 'pluie'], 85: ['Averses de neige', 'neige'], 86: ['Averses de neige', 'neige'],
+  95: ['Orage', 'orage'], 96: ['Orage et grêle', 'orage'], 99: ['Orage et grêle', 'orage'],
 };
+const icone = (nom) => nom ? `<svg class="ic" aria-hidden="true"><use href="#i-${nom}"></use></svg>` : '';
 const meteoTxt = (c) => (METEO[c] || ['—'])[0];
 const meteoIcone = (c, jour = 1) => { const m = METEO[c]; if (!m) return ''; return (!jour && m[2]) ? m[2] : m[1]; };
 
@@ -422,11 +439,11 @@ function afficherMeteo(d, ancienne) {
   $('meteo-ville').textContent = 'Météo · ' + config.ville.nom;
   const c = d.current;
   $('meteo-temp').textContent = Math.round(c.temperature_2m) + '°';
-  $('meteo-icone').textContent = meteoIcone(c.weather_code, c.is_day);
+  $('meteo-icone').innerHTML = icone(meteoIcone(c.weather_code, c.is_day));
   $('meteo-desc').textContent = meteoTxt(c.weather_code) + (ancienne ? ` · données de ${hhmm(new Date(ancienne))}` : '');
   const rafales = Math.round(c.wind_gusts_10m ?? 0), vent = Math.round(c.wind_speed_10m ?? 0);
   $('meteo-ressenti').textContent = `Ressenti ${Math.round(c.apparent_temperature ?? c.temperature_2m)}°`;
-  $('meteo-vent').textContent = `💨 ${vent} km/h ${directionVent(c.wind_direction_10m)}` + (rafales >= vent + 10 ? ` · rafales ${rafales}` : '');
+  $('meteo-vent').innerHTML = icone('vent') + `${vent} km/h ${directionVent(c.wind_direction_10m)}` + (rafales >= vent + 10 ? ` · rafales ${rafales}` : '');
   const dl = d.daily;
   $('meteo-jour').textContent = `Min ${Math.round(dl.temperature_2m_min[0])}° · Max ${Math.round(dl.temperature_2m_max[0])}° · Pluie ${dl.precipitation_probability_max[0] ?? 0} %`;
   // 4 créneaux toutes les 3 h à partir de l'heure suivante
@@ -437,7 +454,7 @@ function afficherMeteo(d, ancienne) {
   for (let k = 0; k < 4; k++) {
     const i = i0 + k * 3; if (i >= h.time.length) break;
     const t = new Date(h.time[i]);
-    html.push(`<div>${pad(t.getHours())} h<span class="p-icone">${meteoIcone(h.weather_code[i], h.is_day[i])}</span>${Math.round(h.temperature_2m[i])}°<br><small>${h.precipitation_probability[i] ?? 0} % · ${Math.round(h.wind_speed_10m?.[i] ?? 0)} km/h</small></div>`);
+    html.push(`<div>${pad(t.getHours())} h<span class="p-icone">${icone(meteoIcone(h.weather_code[i], h.is_day[i]))}</span>${Math.round(h.temperature_2m[i])}°<br><small>${h.precipitation_probability[i] ?? 0} % · ${Math.round(h.wind_speed_10m?.[i] ?? 0)} km/h</small></div>`);
   }
   $('meteo-prevision').innerHTML = html.join('');
 }
@@ -450,7 +467,7 @@ let evenements = [];
 let agendaMessage = '';
 async function rafraichirAgenda(force = false) {
   if (!config.agendaUrl || !config.agendaJeton) {
-    evenements = []; agendaMessage = 'Agenda non configuré (⚙ Réglages)'; afficherAgenda(); return;
+    evenements = []; agendaMessage = 'Agenda non configuré (voir Réglages)'; afficherAgenda(); return;
   }
   if (!force && Date.now() - derniereAgenda < 15 * MIN) return;
   derniereAgenda = Date.now();
@@ -530,7 +547,7 @@ function verifierRetourDodo() {
 /* ------------------------------------------------------------------ */
 function ouvrirReglages() {
   const f = $('form-reglages');
-  for (const k of ['nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'reveilVolumeMax', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
+  for (const k of ['police', 'nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'reveilVolumeMax', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
   f.elements.nuitAuto.checked = config.nuitAuto;
   $('ville-actuelle').textContent = `Ville actuelle : ${config.ville.nom}`;
   $('version').textContent = `Station de chevet ${VERSION}`;
@@ -639,7 +656,7 @@ function afficherReveils() {
         </div>
         <div class="ligne-boutons">
           ${r.jours.length && r.active ? `<button type="button" class="btn" data-action="sauter">${r.sauterDate ? 'Ne plus ignorer' : 'Ignorer le prochain'}</button>` : ''}
-          <button type="button" class="btn btn-danger" data-action="supprimer">🗑 Supprimer</button>
+          <button type="button" class="btn btn-danger" data-action="supprimer">${icone('corbeille')}Supprimer</button>
         </div>
       </div>`;
     return `<div class="alarme ${r.active ? '' : 'off'} ${ouvert ? 'ouverte' : ''}" data-id="${r.id}">
@@ -763,6 +780,7 @@ function interaction(ev) {
 }
 
 function demarrer() {
+  appliquerPolice();
   appliquerIntensites();
   document.addEventListener('pointerdown', interaction, true);
   $('btn-youtube').addEventListener('click', lancerYoutube);
@@ -770,6 +788,9 @@ function demarrer() {
   $('btn-spotify').addEventListener('click', lancerSpotify);
   $('btn-nuit').addEventListener('click', () => changerMode('nuit'));
   $('btn-reglages').addEventListener('click', ouvrirReglages);
+  $('form-reglages').elements.police.addEventListener('change', (e) => {
+    config.police = e.target.value; sauverConfig(); appliquerPolice();
+  });
   $('btn-fermer').addEventListener('click', fermerReglages);
   $('form-reglages').addEventListener('submit', enregistrerReglages);
   $('btn-ville').addEventListener('click', chercherVille);
