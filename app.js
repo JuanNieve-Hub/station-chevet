@@ -3,7 +3,7 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.5.0';
+const VERSION = 'v1.6.0';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -193,8 +193,11 @@ function tic(force = false) {
   verifierReveil(n);
   if (mode === 'aube') animerAube(n);
 
+  // En cuisine, l'écran Recettes reste affiché longtemps avant de se refermer
+  if (!$('recettes').hidden && Date.now() - derniereInteraction >= PANNE_CUISINE * MIN) $('recettes').hidden = true;
+
   // Horloge en grand après un moment sans toucher (le mode nuit, lui, ne s'active qu'à la demande)
-  if (mode === 'jour' && document.visibilityState === 'visible' && $('reglages').hidden && $('reveils').hidden &&
+  if (mode === 'jour' && document.visibilityState === 'visible' && $('reglages').hidden && $('reveils').hidden && $('recettes').hidden &&
       config.horlogeDelai > 0 && Date.now() - derniereInteraction >= config.horlogeDelai * MIN) {
     changerMode('horloge');
   }
@@ -232,7 +235,7 @@ function verifierReveil(n) {
 const reveilsFaits = () => { try { return JSON.parse(localStorage.getItem('sc-reveils-faits') || '[]'); } catch { return []; } };
 
 function lancerAube(opts) {
-  $('reglages').hidden = true; $('reveils').hidden = true; reveilOuvert = null; // l'aube passe devant tout
+  $('reglages').hidden = true; $('reveils').hidden = true; $('recettes').hidden = true; reveilOuvert = null; // l'aube passe devant tout
   aube = { ...opts, sonLance: false };
   changerMode('aube');
 }
@@ -773,13 +776,29 @@ function eteindreEclairage() {
   $('nuit-horloge').classList.remove('eclaire');
 }
 function annulerAppuiLong() { clearTimeout(minuteurAppuiLong); }
+
+/* Bouton VPN caché : appui long (1 s) sur ⚙ pour le faire apparaître 20 s */
+let minuteurVpn = null;
+function cacherVpn() { clearTimeout(minuteurVpn); $('btn-vpn').hidden = true; }
+function montrerVpn() {
+  cacherVpn();
+  $('btn-vpn').hidden = false;
+  avalerClic = true; // relâcher le doigt ne doit pas ouvrir les Réglages
+  minuteurVpn = setTimeout(cacherVpn, 20000);
+}
 function interaction(ev) {
   derniereInteraction = Date.now();
   armerSon();
   annulerAppuiLong();
   // Un geste commencé hors de l'accueil ne doit jamais actionner un bouton de l'accueil
   avalerClic = mode !== 'jour';
-  if (mode === 'jour') return;
+  if (mode === 'jour') {
+    if (ev.target.closest('#btn-reglages')) {
+      departAppui = { x: ev.clientX, y: ev.clientY };
+      minuteurAppuiLong = setTimeout(montrerVpn, 1000);
+    }
+    return;
+  }
   ev.preventDefault(); ev.stopPropagation();
   if (mode === 'aube') { arreterAube(); return; }
   if (mode === 'horloge') { changerMode('jour'); return; }
@@ -805,12 +824,13 @@ function demarrer() {
   document.addEventListener('pointerup', annulerAppuiLong, true);
   document.addEventListener('pointercancel', annulerAppuiLong, true);
   document.addEventListener('click', filtrerClic, true);
-  document.addEventListener('contextmenu', (e) => { if (mode !== 'jour' || avalerClic) e.preventDefault(); });
+  document.addEventListener('contextmenu', (e) => { if (mode !== 'jour' || avalerClic || e.target.closest('#btn-reglages')) e.preventDefault(); });
   $('btn-youtube').addEventListener('click', lancerYoutube);
   $('btn-brave').addEventListener('click', lancerBrave);
   // Windscribe n'accepte aucun lien venant d'une page web : on ouvre sa fiche Play Store, qui a un bouton « Ouvrir »
   $('btn-vpn').addEventListener('click', () => { location.href = 'intent://details?id=com.windscribe.vpn#Intent;scheme=market;package=com.android.vending;end'; });
   $('btn-spotify').addEventListener('click', lancerSpotify);
+  brancherRecettes();
   $('btn-nuit').addEventListener('click', () => changerMode('nuit'));
   $('btn-reglages').addEventListener('click', ouvrirReglages);
   $('form-reglages').elements.police.addEventListener('change', (e) => {

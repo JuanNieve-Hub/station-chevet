@@ -260,3 +260,25 @@ input[type=time], input[type=number], input[type=text], input[type=url], select 
 /* les raccourcis « font: » réinitialisent les chiffres : on force les chiffres alignés */
 .heure, #grande-heure, #nuit-heure, .aube-heure, .a-heure, .apercu-police { font-variant-numeric: lining-nums tabular-nums !important; }
 .halos { inset: -140px; }
+
+/* ---------- RECETTES (lisibles depuis le plan de travail) ---------- */
+#btn-reglages { touch-action: none; }
+.recettes .reglages-fenetre { max-width: 1180px; }
+.recettes .reglages-entete .ligne-boutons { margin: 0; }
+#recettes-contenu { margin-top: 2vh; }
+.r-carte { display: flex; align-items: center; gap: 2vw; width: 100%; margin-bottom: 1.4vh; padding: 2vh 2vw; text-align: left; font: inherit; color: var(--texte); background: var(--verre); border: 1px solid var(--filet); border-radius: 3vh; }
+.r-icone { font-size: 6vh; }
+.r-titre { display: block; font-size: 3.2vh; font-weight: 600; }
+.r-infos { display: block; font-size: 2.3vh; color: var(--texte-doux); }
+.r-grand { font-size: 4.6vh; margin: 0 0 .5vh; }
+.r-colonnes { display: grid; grid-template-columns: 1fr 1.5fr; gap: 2vw; align-items: start; margin-top: 2vh; }
+.r-portions { display: flex; align-items: center; justify-content: space-between; font-size: 2.8vh; font-weight: 600; }
+.r-ingredients, .r-etapes { list-style: none; margin: 1.5vh 0 0; padding: 0; }
+.r-ingredients li { font-size: 2.8vh; padding: 1.1vh 0; border-bottom: 1px solid rgba(255,255,255,.1); }
+.r-ingredients b { color: var(--accent); }
+.r-etapes li { display: flex; gap: 1.4vw; font-size: 3.2vh; line-height: 1.35; padding: 1.8vh 2vw; margin-bottom: 1.2vh; background: var(--verre); border: 1px solid var(--filet); border-radius: 3vh; }
+.r-num { color: var(--accent); font-weight: 600; min-width: 1.4em; }
+li.fait { opacity: .4; text-decoration: line-through; }
+.r-notes { font-size: 2.4vh; color: var(--texte-doux); white-space: pre-wrap; }
+.btn.actif { background: rgba(232,185,138,.3); border-color: rgba(232,185,138,.7); }
+@media (orientation: portrait) { .r-colonnes { grid-template-columns: 1fr; } }

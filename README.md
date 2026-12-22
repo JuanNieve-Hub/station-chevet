@@ -23,7 +23,7 @@ Les polices de `fonts/` sont sous licence OFL (textes joints). « ui » est Inte
 
 | Mode | Ce qu'on voit | Comment on y entre | Comment on en sort |
 |---|---|---|---|
-| **Jour** | Heure, date, météo, agenda, boutons YouTube · Brave · Spotify · VPN · Nuit · Réglages | Toucher l'horloge, appui long en mode nuit, ou fin du réveil | — |
+| **Jour** | Heure, date, météo, agenda, boutons YouTube · Brave · Spotify · Recettes · Nuit · Réglages (appui long sur ⚙ : bouton VPN pendant 20 s) | Toucher l'horloge, appui long en mode nuit, ou fin du réveil | — |
 | **Horloge** | Heure seule, en grand, qui change de place chaque minute | 10 min sans toucher sur l'accueil (réglable) | Un appui |
 | **Nuit** | Heure seule, rouge-ambre très sombre ; un appui l'éclaircit 5 s | Bouton ☾ Nuit · retour de YouTube | Appui long (1 s), ou le réveil |
 | **Réveil** | L'écran passe du noir au rouge, à l'orange puis au blanc chaud ; la musique monte de 0 au maximum | Automatique à l'heure de chaque réveil actif | Toucher l'écran n'importe où |
@@ -56,6 +56,10 @@ Anti-marquage OLED : fond noir pur, pas de blanc pur fixe, tout l'affichage se d
    Astuce : avec scrcpy, copier sur le PC puis Ctrl+V dans la fenêtre de la tablette.
 
 « Tout le monde » est nécessaire pour que la tablette puisse lire le script sans compte Google, mais le script ne répond rien sans le jeton. Pour tout couper : **Déployer → Gérer les déploiements → Archiver**. Pour changer de jeton : relancer `genererJeton` et recopier le nouveau sur la tablette.
+
+## Recettes
+
+L'écran **Recettes** lit (sans le modifier) le Google Sheet de « Mes recettes » par le même script que l'agenda. Dans `Code.gs`, renseigner `ID_RECETTES`, lancer une fois `testerRecettes` (autorisation), puis **Déployer → Gérer les déploiements → ✏ → Nouvelle version** : l'adresse et le jeton ne changent pas.
 
 ## 5. Lien avec MacroDroid
 
