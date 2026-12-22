@@ -96,13 +96,24 @@ html, body {
 .nuit-horloge {
   position: absolute; text-align: center; opacity: var(--nuit);
   color: #8a2a06; /* rouge-ambre sombre */
-  transition: left 3s ease, top 3s ease;
+  transition: left 3s ease, top 3s ease, opacity .4s ease, color .4s ease;
+  touch-action: none;
 }
+.nuit-horloge.eclaire { opacity: 1; color: #d4571c; }
+#nuit, #horloge { touch-action: none; }
 #nuit-heure {
   font-family: var(--police-heure, "Outfit"), system-ui, sans-serif;
   font-size: min(24vh, 18vw); font-weight: var(--graisse-heure, 450); line-height: 1; letter-spacing: -0.01em;
 }
 .nuit-reveil { font-size: 2.6vh; opacity: .7; margin-top: 1vh; }
+
+/* ---------- HORLOGE EN GRAND ---------- */
+#horloge { background: #000; }
+.grande-horloge { position: absolute; opacity: var(--jour); color: #e4e4e4; transition: left 3s ease, top 3s ease; white-space: nowrap; }
+#grande-heure {
+  font-family: var(--police-heure, "Outfit"), system-ui, sans-serif;
+  font-size: min(44vh, 26vw); font-weight: var(--graisse-heure, 300); line-height: 1; letter-spacing: -0.01em;
+}
 
 /* ---------- AUBE ---------- */
 #aube { background: #000; display: flex; align-items: center; justify-content: center; }
@@ -247,5 +258,5 @@ input[type=time], input[type=number], input[type=text], input[type=url], select 
 .fab { display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.25); color: #fff; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
 .toast { background: rgba(40,40,48,.92); border: 1px solid var(--filet); border-radius: 999px; }
 /* les raccourcis « font: » réinitialisent les chiffres : on force les chiffres alignés */
-.heure, #nuit-heure, .aube-heure, .a-heure, .apercu-police { font-variant-numeric: lining-nums tabular-nums !important; }
+.heure, #grande-heure, #nuit-heure, .aube-heure, .a-heure, .apercu-police { font-variant-numeric: lining-nums tabular-nums !important; }
 .halos { inset: -140px; }

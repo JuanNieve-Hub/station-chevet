@@ -1,6 +1,6 @@
 # Station de chevet
 
-Tableau de bord plein écran pour une Galaxy Tab S5e posée sur la table de nuit : heure, météo, agenda Google, mode nuit et réveil progressif (aube simulée + musique qui monte doucement).
+Tableau de bord plein écran pour une Galaxy Tab S5e posée sur la table de nuit : heure, météo, agenda Google, horloge en grand, mode nuit et réveil progressif (aube simulée + musique qui monte doucement).
 
 Adresse : **https://juannieve-hub.github.io/station-chevet/**
 
@@ -19,12 +19,13 @@ Une fois installée, l'appli fonctionne **sans réseau** : l'horloge, le mode nu
 
 Les polices de `fonts/` sont sous licence OFL (textes joints). « ui » est Inter. Les logos de `icons/` appartiennent à leurs marques.
 
-## 2. Les trois modes
+## 2. Les modes
 
 | Mode | Ce qu'on voit | Comment on y entre | Comment on en sort |
 |---|---|---|---|
-| **Jour** | Heure, date, météo, agenda, boutons YouTube · Brave · Spotify · VPN · Nuit · Réglages | Toucher l'écran en mode nuit, ou fin du réveil | — |
-| **Nuit** | Heure seule, rouge-ambre très sombre, qui change de place chaque minute | Bouton ☾ Nuit · retour de YouTube · 1 min sans toucher pendant la plage de nuit | Toucher l'écran |
+| **Jour** | Heure, date, météo, agenda, boutons YouTube · Brave · Spotify · VPN · Nuit · Réglages | Toucher l'horloge, appui long en mode nuit, ou fin du réveil | — |
+| **Horloge** | Heure seule, en grand, qui change de place chaque minute | 10 min sans toucher sur l'accueil (réglable) | Un appui |
+| **Nuit** | Heure seule, rouge-ambre très sombre ; un appui l'éclaircit 5 s | Bouton ☾ Nuit · retour de YouTube | Appui long (1 s), ou le réveil |
 | **Réveil** | L'écran passe du noir au rouge, à l'orange puis au blanc chaud ; la musique monte de 0 au maximum | Automatique à l'heure de chaque réveil actif | Toucher l'écran n'importe où |
 
 Anti-marquage OLED : fond noir pur, pas de blanc pur fixe, tout l'affichage se décale de quelques pixels chaque minute. Le réveil s'arrête tout seul 30 min après l'heure s'il n'est pas coupé.
@@ -33,7 +34,7 @@ Anti-marquage OLED : fond noir pur, pas de blanc pur fixe, tout l'affichage se d
 
 - **Réveils** (toucher la ligne ⏰ du tableau de bord, ou ⚙ → Gérer les réveils) : liste de réveils comme sur l'Horloge des Pixel. Bouton **+** pour en ajouter. Chaque réveil a son interrupteur, son heure, ses jours (aucun jour coché = une seule fois, il se désactive après avoir sonné), un libellé, et ses propres durées d'aube et de montée du son. « Ignorer le prochain » pour un jour férié, « Supprimer » avec possibilité d'annuler. Bouton « Tester un réveil (2 min) » pour tout vérifier en accéléré.
 - **Musique** : son intégré (nappe douce générée par l'appli, libre de droits) ou n'importe quel MP3 de la tablette.
-- **Nuit** : plage horaire de retour automatique en mode nuit, intensité de l'horloge de nuit, luminosité du mode jour.
+- **Horloge et nuit** : délai avant l'horloge en grand, intensité de l'horloge de nuit, luminosité du mode jour (aussi utilisée par l'horloge en grand).
 - **Météo** : ville (Carcassonne par défaut).
 - **Agenda** : adresse du script + jeton (voir ci-dessous).
 - **Applis** : noms des paquets ouverts par les boutons (`app.revanced.android.youtube`, `com.brave.browser`, `com.spotify.music` par défaut). À ne changer que si un bouton n'ouvre pas la bonne appli.

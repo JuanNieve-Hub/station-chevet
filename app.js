@@ -1,9 +1,9 @@
 /* Station de chevet — Galaxy Tab S5e
-   Modes : jour (tableau de bord) · nuit (horloge seule) · aube (réveil progressif)
+   Modes : jour (tableau de bord) · horloge (heure en grand) · nuit (horloge sombre) · aube (réveil progressif)
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.4.2';
+const VERSION = 'v1.5.0';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -12,9 +12,7 @@ const $ = (id) => document.getElementById(id);
 const CONFIG_DEFAUT = {
   police: 'playfair-display',
   reveils: null,                    // liste des réveils (voir nouveauReveil)
-  nuitAuto: true,
-  nuitDebut: '23:00',
-  nuitFin: '07:00',
+  horlogeDelai: 10,                 // minutes sans toucher avant l'horloge en grand (0 = jamais)
   nuitIntensite: 0.4,
   jourIntensite: 0.8,
   ville: { nom: 'Carcassonne', lat: 43.2130, lon: 2.3491 },
@@ -78,13 +76,6 @@ function aHeure(base, hm) {
   const [h, m] = hm.split(':').map(Number);
   const d = new Date(base); d.setHours(h, m, 0, 0); return d;
 }
-function minutesDuJour(d) { return d.getHours() * 60 + d.getMinutes(); }
-function dansPlage(d, debut, fin) {
-  const m = minutesDuJour(d);
-  const [a, b] = [debut, fin].map((x) => { const [h, mm] = x.split(':').map(Number); return h * 60 + mm; });
-  return a <= b ? (m >= a && m < b) : (m >= a || m < b);
-}
-
 /* Heure où le réveil r sonne tel jour, ou null */
 function occurrence(r, jour) {
   if (!r.active) return null;
@@ -131,12 +122,16 @@ let derniereInteraction = Date.now();
 function changerMode(m) {
   mode = m;
   $('jour').hidden = m !== 'jour';
+  $('horloge').hidden = m !== 'horloge';
   $('nuit').hidden = m !== 'nuit';
   $('aube').hidden = m !== 'aube';
   document.body.className = 'mode-' + m;
-  if (m === 'nuit') { placerHorlogeNuit(); }
+  eteindreEclairage();
   if (m === 'jour') { derniereInteraction = Date.now(); rafraichirMeteo(); rafraichirAgenda(); }
   tic(true);
+  // placement après tic() : l'horloge a alors sa vraie largeur
+  if (m === 'nuit') placerHorloge('nuit-horloge');
+  if (m === 'horloge') placerHorloge('grande-horloge');
 }
 
 const GRAISSES_POLICE = { 'playfair-display': 900, 'abril-fatface': 400, 'rozha-one': 400, 'dm-serif-display': 400, 'bodoni-moda': 600, 'orbitron': 600, 'chakra-petch': 600, 'oswald': 500, 'inter': 200, 'nunito': 600, 'figtree': 600 };
@@ -157,18 +152,18 @@ function appliquerIntensites() {
   document.documentElement.style.setProperty('--nuit', config.nuitIntensite);
 }
 
-/* Anti-marquage : petit décalage en mode jour, position aléatoire en mode nuit */
+/* Anti-marquage : petit décalage en mode jour, position aléatoire en modes horloge et nuit */
 function decalerJour() {
   const dx = Math.round(Math.random() * 20 - 10), dy = Math.round(Math.random() * 12 - 6);
   document.querySelectorAll('.decale').forEach((el) => { el.style.transform = `translate(${dx}px, ${dy}px)`; });
   // les halos bougent davantage, pour ne pas marquer la dalle
   document.querySelectorAll('.decale-halos').forEach((el) => { el.style.transform = `translate(${dx * 12}px, ${dy * 12}px)`; });
 }
-function placerHorlogeNuit() {
-  const el = $('nuit-horloge');
+function placerHorloge(id) {
+  const el = $(id);
   const w = el.offsetWidth || 300, h = el.offsetHeight || 150;
   const W = window.innerWidth, H = window.innerHeight;
-  const mx = W * 0.05, my = H * 0.08;
+  const mx = W * 0.02, my = H * 0.08;
   el.style.left = Math.round(mx + Math.random() * Math.max(0, W - w - 2 * mx)) + 'px';
   el.style.top = Math.round(my + Math.random() * Math.max(0, H - h - 2 * my)) + 'px';
 }
@@ -181,6 +176,7 @@ function tic(force = false) {
   const n = new Date();
   const txt = hhmm(n);
   if ($('heure').textContent !== txt) $('heure').textContent = txt;
+  if ($('grande-heure').textContent !== txt) $('grande-heure').textContent = txt;
   if ($('nuit-heure').textContent !== txt) $('nuit-heure').textContent = txt;
   if ($('aube-heure').textContent !== txt) $('aube-heure').textContent = txt;
 
@@ -189,17 +185,18 @@ function tic(force = false) {
     $('date').textContent = fmtDate.format(n);
     majInfoReveil(n);
     if (mode === 'jour') decalerJour();
-    if (mode === 'nuit') placerHorlogeNuit();
+    if (mode === 'horloge') placerHorloge('grande-horloge');
+    if (mode === 'nuit') placerHorloge('nuit-horloge');
     if (mode === 'jour' && $('agenda-liste').dataset.ok) afficherAgenda(); // enlève les évènements passés
   }
 
   verifierReveil(n);
   if (mode === 'aube') animerAube(n);
 
-  // Retour automatique en mode nuit
-  if (mode === 'jour' && $('reglages').hidden && $('reveils').hidden && config.nuitAuto &&
-      dansPlage(n, config.nuitDebut, config.nuitFin) && Date.now() - derniereInteraction > MIN) {
-    changerMode('nuit');
+  // Horloge en grand après un moment sans toucher (le mode nuit, lui, ne s'active qu'à la demande)
+  if (mode === 'jour' && document.visibilityState === 'visible' && $('reglages').hidden && $('reveils').hidden &&
+      config.horlogeDelai > 0 && Date.now() - derniereInteraction >= config.horlogeDelai * MIN) {
+    changerMode('horloge');
   }
 }
 
@@ -547,8 +544,7 @@ function verifierRetourDodo() {
 /* ------------------------------------------------------------------ */
 function ouvrirReglages() {
   const f = $('form-reglages');
-  for (const k of ['police', 'nuitDebut', 'nuitFin', 'nuitIntensite', 'jourIntensite', 'reveilVolumeMax', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
-  f.elements.nuitAuto.checked = config.nuitAuto;
+  for (const k of ['police', 'horlogeDelai', 'nuitIntensite', 'jourIntensite', 'reveilVolumeMax', 'agendaUrl', 'agendaJeton', 'paquetYoutube', 'paquetBrave', 'paquetSpotify']) f.elements[k].value = config[k];
   $('ville-actuelle').textContent = `Ville actuelle : ${config.ville.nom}`;
   $('version').textContent = `Station de chevet ${VERSION}`;
   $('reglages').hidden = false;
@@ -560,9 +556,7 @@ function enregistrerReglages(ev) {
   const f = ev.target;
   const ancienAgenda = config.agendaUrl + config.agendaJeton;
   Object.assign(config, {
-    nuitAuto: f.elements.nuitAuto.checked,
-    nuitDebut: f.elements.nuitDebut.value || '23:00',
-    nuitFin: f.elements.nuitFin.value || '07:00',
+    horlogeDelai: Number(f.elements.horlogeDelai.value),
     nuitIntensite: Number(f.elements.nuitIntensite.value),
     jourIntensite: Number(f.elements.jourIntensite.value),
     reveilVolumeMax: Number(f.elements.reveilVolumeMax.value),
@@ -772,17 +766,46 @@ async function garderEcranAllume() {
 /* ------------------------------------------------------------------ */
 /* Démarrage                                                           */
 /* ------------------------------------------------------------------ */
+/* Mode nuit : un appui éclaircit l'heure 5 s, un appui long (1 s) revient à l'accueil */
+let minuteurEclairage = null, minuteurAppuiLong = null, departAppui = null, avalerClic = false;
+function eteindreEclairage() {
+  clearTimeout(minuteurEclairage);
+  $('nuit-horloge').classList.remove('eclaire');
+}
+function annulerAppuiLong() { clearTimeout(minuteurAppuiLong); }
 function interaction(ev) {
   derniereInteraction = Date.now();
   armerSon();
-  if (mode === 'aube') { ev.preventDefault(); ev.stopPropagation(); arreterAube(); return; }
-  if (mode === 'nuit') { ev.preventDefault(); ev.stopPropagation(); changerMode('jour'); }
+  annulerAppuiLong();
+  // Un geste commencé hors de l'accueil ne doit jamais actionner un bouton de l'accueil
+  avalerClic = mode !== 'jour';
+  if (mode === 'jour') return;
+  ev.preventDefault(); ev.stopPropagation();
+  if (mode === 'aube') { arreterAube(); return; }
+  if (mode === 'horloge') { changerMode('jour'); return; }
+  eteindreEclairage();
+  $('nuit-horloge').classList.add('eclaire');
+  minuteurEclairage = setTimeout(eteindreEclairage, 5000);
+  departAppui = { x: ev.clientX, y: ev.clientY };
+  minuteurAppuiLong = setTimeout(() => { if (mode === 'nuit') changerMode('jour'); }, 1000);
+}
+function bougeAppui(ev) { // un doigt qui glisse n'est pas un appui long
+  if (departAppui && Math.hypot(ev.clientX - departAppui.x, ev.clientY - departAppui.y) > 30) annulerAppuiLong();
+}
+function filtrerClic(ev) {
+  if (!avalerClic) return;
+  avalerClic = false; ev.preventDefault(); ev.stopPropagation();
 }
 
 function demarrer() {
   appliquerPolice();
   appliquerIntensites();
   document.addEventListener('pointerdown', interaction, true);
+  document.addEventListener('pointermove', bougeAppui, true);
+  document.addEventListener('pointerup', annulerAppuiLong, true);
+  document.addEventListener('pointercancel', annulerAppuiLong, true);
+  document.addEventListener('click', filtrerClic, true);
+  document.addEventListener('contextmenu', (e) => { if (mode !== 'jour' || avalerClic) e.preventDefault(); });
   $('btn-youtube').addEventListener('click', lancerYoutube);
   $('btn-brave').addEventListener('click', lancerBrave);
   // Windscribe n'accepte aucun lien venant d'une page web : on ouvre sa fiche Play Store, qui a un bouton « Ouvrir »
@@ -808,7 +831,7 @@ function demarrer() {
   $('btn-musique-defaut').addEventListener('click', musiqueDefaut);
 
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { garderEcranAllume(); verifierRetourDodo(); tic(true); }
+    if (document.visibilityState === 'visible') { derniereInteraction = Date.now(); garderEcranAllume(); verifierRetourDodo(); tic(true); }
   });
 
   // Retour depuis MacroDroid via l'adresse …/?mode=nuit

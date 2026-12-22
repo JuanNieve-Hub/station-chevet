@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preload" href="fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=1.4.2">
+<link rel="stylesheet" href="style.css?v=1.5.0">
 </head>
 <body class="mode-jour">
 <svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
@@ -69,6 +69,13 @@
   </nav>
   <div id="avertissement-son" class="avertissement" hidden>Touchez l'écran une fois pour armer le son du réveil</div>
 </main>
+
+<!-- ===== MODE HORLOGE ===== -->
+<div id="horloge" class="vue" hidden>
+  <div id="grande-horloge" class="grande-horloge">
+    <div id="grande-heure">--:--</div>
+  </div>
+</div>
 
 <!-- ===== MODE NUIT ===== -->
 <div id="nuit" class="vue" hidden>
@@ -133,10 +140,14 @@
       </fieldset>
 
       <fieldset>
-        <legend>Nuit</legend>
-        <label class="ligne"><input type="checkbox" name="nuitAuto"> Repasser en mode nuit après 1 min sans toucher, pendant la plage :</label>
-        <label>De <input type="time" name="nuitDebut"></label>
-        <label>À <input type="time" name="nuitFin"></label>
+        <legend>Horloge et nuit</legend>
+        <label>Horloge en grand après <select name="horlogeDelai">
+          <option value="5">5 min sans toucher</option>
+          <option value="10">10 min sans toucher</option>
+          <option value="30">30 min sans toucher</option>
+          <option value="0">Jamais</option>
+        </select></label>
+        <p class="aide">Mode nuit (bouton ☾) : un appui éclaircit l'heure 5 s, un appui long revient à l'accueil.</p>
         <label>Intensité de l'horloge de nuit <input type="range" name="nuitIntensite" min="0.15" max="1" step="0.05"></label>
         <label>Luminosité du mode jour <input type="range" name="jourIntensite" min="0.3" max="1" step="0.05"></label>
       </fieldset>
@@ -194,6 +205,6 @@
     if (d) d.textContent = 'Erreur : ' + e.message + ' — fermez et rouvrez l\'appli';
   });
 </script>
-<script src="app.js?v=1.4.2"></script>
+<script src="app.js?v=1.5.0"></script>
 </body>
 </html>
