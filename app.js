@@ -3,7 +3,7 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.4.1';
+const VERSION = 'v1.4.2';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -785,8 +785,8 @@ function demarrer() {
   document.addEventListener('pointerdown', interaction, true);
   $('btn-youtube').addEventListener('click', lancerYoutube);
   $('btn-brave').addEventListener('click', lancerBrave);
-  // Proton VPN n'ouvre pas de lien https : on passe par son propre schéma
-  $('btn-vpn').addEventListener('click', () => { location.href = 'intent://refresh-account#Intent;scheme=protonvpn;package=ch.protonvpn.android;end'; });
+  // Windscribe n'accepte aucun lien venant d'une page web : on ouvre sa fiche Play Store, qui a un bouton « Ouvrir »
+  $('btn-vpn').addEventListener('click', () => { location.href = 'intent://details?id=com.windscribe.vpn#Intent;scheme=market;package=com.android.vending;end'; });
   $('btn-spotify').addEventListener('click', lancerSpotify);
   $('btn-nuit').addEventListener('click', () => changerMode('nuit'));
   $('btn-reglages').addEventListener('click', ouvrirReglages);
