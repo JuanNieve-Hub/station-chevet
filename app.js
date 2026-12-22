@@ -3,7 +3,7 @@
    Tout fonctionne hors ligne sauf la météo et l'agenda (dernières données gardées en cache). */
 'use strict';
 
-const VERSION = 'v1.6.1';
+const VERSION = 'v1.6.2';
 const $ = (id) => document.getElementById(id);
 
 /* ------------------------------------------------------------------ */
@@ -816,6 +816,23 @@ function filtrerClic(ev) {
   avalerClic = false; ev.preventDefault(); ev.stopPropagation();
 }
 
+/* Geste « retour » d'Android : il ferme l'écran ouvert au lieu de quitter l'appli.
+   Chaque toucher garde une marche d'avance dans l'historique (Chrome exige un geste pour l'ajouter). */
+function niveauOuvert() {
+  if (!$('recettes').hidden) return rec.id ? 2 : 1;
+  return !$('reglages').hidden || !$('reveils').hidden ? 1 : 0;
+}
+function preparerRetour() {
+  let n = (history.state && history.state.n) || 0;
+  while (n < niveauOuvert() + 1) history.pushState({ n: ++n }, '');
+}
+function retour() {
+  derniereInteraction = Date.now();
+  if (!$('recettes').hidden) { if (rec.id) { rec.id = null; afficherRecettes(); } else fermerRecettes(); }
+  else if (!$('reveils').hidden) fermerReveils();
+  else if (!$('reglages').hidden) fermerReglages();
+}
+
 function demarrer() {
   appliquerPolice();
   appliquerIntensites();
@@ -831,6 +848,8 @@ function demarrer() {
   $('btn-vpn').addEventListener('click', () => { location.href = 'intent://details?id=com.windscribe.vpn#Intent;scheme=market;package=com.android.vending;end'; });
   $('btn-spotify').addEventListener('click', lancerSpotify);
   brancherRecettes();
+  window.addEventListener('popstate', retour);
+  document.addEventListener('click', () => setTimeout(preparerRetour)); // après l'ouverture de l'écran
   $('btn-nuit').addEventListener('click', () => changerMode('nuit'));
   $('btn-reglages').addEventListener('click', ouvrirReglages);
   $('form-reglages').elements.police.addEventListener('change', (e) => {
