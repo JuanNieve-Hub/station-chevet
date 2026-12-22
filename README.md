@@ -23,7 +23,7 @@ Les polices de `fonts/` sont sous licence OFL (textes joints). « ui » est Inte
 
 | Mode | Ce qu'on voit | Comment on y entre | Comment on en sort |
 |---|---|---|---|
-| **Jour** | Heure, date, météo, agenda, boutons YouTube · Brave · Spotify · Nuit · Réglages | Toucher l'écran en mode nuit, ou fin du réveil | — |
+| **Jour** | Heure, date, météo, agenda, boutons YouTube · Brave · Spotify · VPN · Nuit · Réglages | Toucher l'écran en mode nuit, ou fin du réveil | — |
 | **Nuit** | Heure seule, rouge-ambre très sombre, qui change de place chaque minute | Bouton ☾ Nuit · retour de YouTube · 1 min sans toucher pendant la plage de nuit | Toucher l'écran |
 | **Réveil** | L'écran passe du noir au rouge, à l'orange puis au blanc chaud ; la musique monte de 0 au maximum | Automatique à l'heure de chaque réveil actif | Toucher l'écran n'importe où |
 
